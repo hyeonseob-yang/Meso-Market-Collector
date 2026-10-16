@@ -1,8 +1,4 @@
-"""Reporting a collected price row to Meso-Market-Tracker's backend.
-
-Targets the PriceInput type and recordPrice mutation in
-Meso-Market-Tracker/backend/schema.py.
-"""
+"""Posts collected price rows to Meso-Market-Tracker's GraphQL API."""
 from __future__ import annotations
 
 import sys
@@ -20,18 +16,12 @@ mutation RecordPrice($price: PriceInput!) {
 }
 """
 
-# Strings a broken resolver can return in place of a real id - e.g.
-# str(None) when the insert failed. Non-empty, so a truthiness check passes.
+# What a failed insert can return in place of an id, e.g. str(None).
 _PLACEHOLDER_IDS = {"none", "null", "nan", "undefined"}
 
 
 def build_price_payload(row: dict) -> dict:
-    """Build the GraphQL request body for one row, keyed like
-    storage.append_price_row's rows.
-
-    Raises if the time or any price is missing: sending 0 instead would
-    record a fabricated value. The time is sent in UTC so a row posted
-    late keeps its real time."""
+    """Raises if the time or any price is missing, rather than send a made-up value."""
     missing = [field for field in ["datetime", *PRICE_FIELDS] if row.get(field) is None]
     if missing:
         message = (
@@ -49,8 +39,6 @@ def build_price_payload(row: dict) -> dict:
 
 
 def _post(url: str, payload: dict, timeout: float) -> dict:
-    # Without a secret the post is still attempted: it works if Tracker
-    # doesn't enforce one, and fails with an error if it does.
     headers = {}
     secret = get_record_price_secret()
     if secret:
@@ -71,15 +59,12 @@ def post_price_row(row: dict, url: str | None = None, timeout: float = 10.0) -> 
         url = get_tracker_api_url()
     body = _post(url, build_price_payload(row), timeout)
 
-    # GraphQL reports a rejected mutation as HTTP 200 with the failure in
-    # the body, which raise_for_status() can't see.
+    # GraphQL reports a rejected mutation in the body, with HTTP 200.
     errors = body.get("errors")
     if errors:
         message = f"Tracker rejected the price row - GraphQL errors: {errors}"
         print(message, file=sys.stderr, flush=True)
         raise ValueError(message)
-    # recordPrice returns the new row's id; an empty or placeholder id
-    # means nothing was recorded.
     price_id = body.get("data", {}).get("recordPrice")
     if not price_id or str(price_id).strip().lower() in _PLACEHOLDER_IDS:
         message = f"Tracker did not confirm the price row was recorded - response: {body!r}"

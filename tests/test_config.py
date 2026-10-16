@@ -52,8 +52,6 @@ def test_load_regions_prefers_local_override_when_present(tmp_path, monkeypatch)
 
 
 def test_load_regions_expands_column_shorthand(tmp_path):
-    """A column shares left/width/height across rows; only `tops` varies,
-    and each row becomes its own named Region (`<key>_1`, `<key>_2`, ...)."""
     regions_file = tmp_path / "regions.json"
     regions_file.write_text(
         json.dumps(
@@ -80,8 +78,6 @@ def test_load_regions_expands_column_shorthand(tmp_path):
 
 
 def test_load_regions_column_shorthand_accepts_explicit_names(tmp_path):
-    """An optional `names` list overrides the default `<key>_<i>` naming,
-    for when the index position isn't meaningful on its own."""
     regions_file = tmp_path / "regions.json"
     regions_file.write_text(
         json.dumps(
@@ -117,8 +113,7 @@ def test_load_regions_rejects_an_entry_without_tops(tmp_path):
 
 @pytest.fixture
 def clean_env(monkeypatch):
-    """Clears the settings the getters read, including any loaded from this
-    machine's real .env."""
+    """Clears the settings, including any loaded from this machine's .env."""
     monkeypatch.delenv("MESO_TRACKER_API_URL", raising=False)
     monkeypatch.delenv("MESO_TRACKER_RECORD_PRICE_SECRET", raising=False)
 

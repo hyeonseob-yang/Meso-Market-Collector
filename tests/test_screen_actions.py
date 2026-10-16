@@ -1,6 +1,4 @@
-"""ScreenActions logic that doesn't need a real display or game: pyautogui,
-pygetwindow and time are swapped for fakes, so these only check what
-ScreenActions decides to do with them."""
+"""ScreenActions with pyautogui, pygetwindow and time faked."""
 from types import SimpleNamespace
 
 import pytest
@@ -36,8 +34,7 @@ class FakeWindow:
 
 
 def _fake_gw(windows_by_poll, active=None):
-    """getWindowsWithTitle returns successive entries of `windows_by_poll`
-    (repeating the last one once exhausted)."""
+    """Each poll returns the next entry of `windows_by_poll`, then repeats the last."""
     polls = iter(windows_by_poll)
     last = []
 
@@ -62,7 +59,7 @@ def clock(monkeypatch):
 
 @pytest.fixture
 def screenshots(monkeypatch, tmp_path):
-    """Fakes the screen grab and records each snapshot saved as (name, image)."""
+    """Each snapshot saved, as (name, image)."""
     saved = []
 
     def save_snapshot(item, image):
@@ -76,13 +73,12 @@ def screenshots(monkeypatch, tmp_path):
 
 def test_focus_window_waits_for_window_to_appear(monkeypatch, clock):
     window = FakeWindow()
-    # Not there for the first two polls (game still loading), then appears.
     monkeypatch.setattr(screen_actions, "gw", _fake_gw([[], [], [window]], active=window))
 
     screen_actions.ScreenActions(poll_interval=0.5, timeout=10).focus_window("MapleStory")
 
     assert window.activated == 1
-    assert clock.now >= 1.0  # waited through the two empty polls
+    assert clock.now >= 1.0
 
 
 def test_focus_window_times_out_if_window_never_appears(monkeypatch, clock, screenshots):
@@ -209,7 +205,7 @@ def focus_setup(monkeypatch, clock):
 
 def test_click_refocuses_game_if_focus_moved_away(focus_setup):
     actions, focus, game, other, fake = focus_setup
-    focus["active"] = other  # e.g. the user switched windows mid-run
+    focus["active"] = other
 
     actions._click_box((10, 10))
 
@@ -234,7 +230,7 @@ def test_click_refuses_if_game_cannot_be_refocused(focus_setup):
     with pytest.raises(RuntimeError, match="MapleStory"):
         actions._click_box((10, 10))
 
-    assert fake.clicked_with_focus_on == []  # never clicked into the wrong window
+    assert fake.clicked_with_focus_on == []
 
 
 class FakePyautogui:
@@ -286,7 +282,7 @@ def test_locate_uses_local_template_when_present_else_shared(monkeypatch, templa
     monkeypatch.setattr(screen_actions, "pyautogui", fake)
     actions = screen_actions.ScreenActions()
 
-    assert actions._locate("login_button.png") is None  # not found -> None, not an exception
+    assert actions._locate("login_button.png") is None
     actions._locate("quick_move_button.png")
 
     assert fake.located == [str(local / "login_button.png"), str(shared / "quick_move_button.png")]
@@ -303,9 +299,6 @@ def test_locate_explicit_templates_dir_bypasses_local_lookup(monkeypatch, templa
 
 
 def test_locate_matches_in_color_not_grayscale(monkeypatch, template_dirs):
-    """In grayscale the Sell tab's "Request Sale" and the Buy tab's "Request
-    Purchase" buttons match each other, so the tab checks can't tell the
-    tabs apart - matching has to be in color."""
     fake = FakePyautogui()
     monkeypatch.setattr(screen_actions, "pyautogui", fake)
 
@@ -329,8 +322,8 @@ def test_click_image_if_present_carries_on_when_template_never_shows(monkeypatch
 
     screen_actions.ScreenActions(poll_interval=0.5).click_image_if_present("login_button.png", seconds=10)
 
-    assert fake.events == []  # no click, and no exception
-    assert clock.now >= 10  # gave it the full time before moving on
+    assert fake.events == []
+    assert clock.now >= 10
 
 
 def _readings(buy_100m):
@@ -367,9 +360,6 @@ def test_save_price_row_saves_and_posts_the_same_row_with_its_collection_time(sa
 
 
 def test_save_price_row_keeps_an_implausible_price_and_notes_it(saved_rows):
-    """A price that doesn't fit the row (427 read as 42) is recorded as
-    read, with a note naming it - not blanked, which made the Tracker post
-    refuse the row and fail the run."""
     actions = screen_actions.ScreenActions()
     actions._readings = _readings(buy_100m=42)
 
@@ -389,8 +379,6 @@ def test_save_price_row_leaves_notes_blank_for_a_plausible_row(saved_rows):
 
 
 def test_save_price_row_records_the_runs_notes(saved_rows):
-    """A note given for the whole run (e.g. "manual", from session's
-    --notes) is saved with the row and sent to Tracker."""
     actions = screen_actions.ScreenActions(notes="manual")
     actions._readings = _readings(buy_100m=427)
 

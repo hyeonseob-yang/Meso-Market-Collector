@@ -21,8 +21,7 @@ PRICE_ROW_FIELDNAMES = ["datetime", *PRICE_FIELDS, "notes"]
 
 
 def utc_timestamp(collected_at: datetime | None) -> str:
-    """A row's `datetime` as UTC ISO 8601 text, as stored in the CSV and
-    sent to Tracker."""
+    """A row's `datetime` as the UTC text stored in the CSV and sent to Tracker."""
     if collected_at is None:
         raise ValueError("Row has no datetime (collection time)")
     if collected_at.tzinfo is None:
@@ -31,8 +30,6 @@ def utc_timestamp(collected_at: datetime | None) -> str:
 
 
 def append_price_row(row: dict, csv_path: Path = CSV_PATH) -> None:
-    """Append one row per collection run: its `datetime`, PRICE_FIELDS and
-    `notes`."""
     line = {**row, "datetime": utc_timestamp(row.get("datetime")), "notes": row.get("notes") or ""}
 
     csv_path.parent.mkdir(parents=True, exist_ok=True)
@@ -45,7 +42,6 @@ def append_price_row(row: dict, csv_path: Path = CSV_PATH) -> None:
 
 
 def save_snapshot(item: str, image: Image.Image, snapshot_dir: Path = DATA_DIR / "snapshots") -> Path:
-    """Save the raw captured region, for checking OCR against what it read."""
     snapshot_dir.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
     path = snapshot_dir / f"{item}_{timestamp}.png"
@@ -59,10 +55,7 @@ def clear_old_snapshots(
     now: datetime | None = None,
     failure_max_age_days: float | None = None,
 ) -> list[Path]:
-    """Delete snapshot PNGs older than `max_age_days` and return their
-    paths. Age comes from the timestamp in the filename, not file mtime,
-    which a copy or backup could reset; other files are left alone.
-    Failure screenshots use `failure_max_age_days` instead, when given."""
+    """Age comes from the filename's timestamp: a copy or backup can reset file mtime."""
     if now is None:
         now = datetime.now(timezone.utc)
     cutoff = now - timedelta(days=max_age_days)

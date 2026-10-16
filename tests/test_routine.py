@@ -8,7 +8,7 @@ from meso_market_collector.storage import PRICE_FIELDS
 
 
 class FakeActions:
-    """Records every call made on it, in order, instead of touching a screen."""
+    """Records every call made on it, in order."""
 
     def __init__(self):
         self.calls: list[tuple] = []
@@ -76,10 +76,7 @@ def _real_steps():
 
 
 def test_real_routine_cleans_up_then_focuses_game_before_any_screen_check():
-    """Guards config/routine.json's ordering: close leftovers, then launch,
-    then focus the game *before* anything looks at the screen - screenshots
-    only see the top window, so an image wait before focusing just times out
-    behind whatever else is in front (e.g. the terminal)."""
+    """Screenshots only see the top window, so focus must come before any image wait."""
     steps = _real_steps()
     actions = [s.action for s in steps]
 
@@ -131,9 +128,6 @@ def test_load_steps_parses_json(tmp_path):
 
 
 def test_run_routine_dispatches_each_step_in_order():
-    # "launch" triggers a scheduled task that goes straight to the login
-    # screen (see screen_actions.ScreenActions.launch) - no Play click or
-    # Windows Run prompt to handle here anymore.
     sell_regions = {"meso_1": "average", "meso_2": "sell100M", "meso_3": "sell1B", "meso_4": "sell10B"}
     buy_regions = {"meso_2": "buy100M", "meso_3": "buy1B", "meso_4": "buy10B"}
     steps = [
@@ -253,8 +247,6 @@ PROCESSES = ["MapleStory.exe", "nexon_client.exe"]
     ],
 )
 def test_run_routine_dispatches_each_action(step, call):
-    """Optional settings a step leaves out aren't passed on, so the
-    implementation's own defaults apply."""
     actions = FakeActions()
 
     run_routine([step], task_name="the-launch-task", actions=actions)
@@ -263,9 +255,7 @@ def test_run_routine_dispatches_each_action(step, call):
 
 
 def test_real_routine_tab_clicks_use_a_strict_confidence():
-    """The Sell and Buy tabs look alike (light "... Mesos" label on a plain
-    tab) and cross-match at ~0.75-0.94, so the default 0.8 could click the
-    wrong one - an exact template scores ~1.0, so 0.95 separates them."""
+    """The Sell and Buy tabs cross-match at up to ~0.94; an exact match scores ~1.0."""
     steps = _real_steps()
     tab_clicks = [s for s in steps if s.template in ("sell_mesos_tab.png", "buy_mesos_tab.png")]
 
@@ -274,10 +264,7 @@ def test_real_routine_tab_clicks_use_a_strict_confidence():
 
 
 def test_real_routine_selects_each_tab_before_recording_it():
-    """The market can open on either tab, so the routine must click the Sell
-    tab (when it isn't already selected) and confirm it before recording
-    Sell prices - then the same for Buy - rather than assume which tab is
-    showing."""
+    """The market can open on either tab."""
     steps = _real_steps()
     described = [(s.action, s.template) for s in steps]
     sell_record, buy_record = [i for i, s in enumerate(steps) if s.action == "record_prices"]
@@ -293,9 +280,7 @@ def test_real_routine_selects_each_tab_before_recording_it():
 
 
 def test_real_routine_pauses_between_seeing_and_clicking_log_in():
-    """The Log In button shows before the game accepts clicks, and a missed
-    click can't be retried (the hovered button no longer matches) - so the
-    first click has to wait."""
+    """The Log In button shows before the game accepts clicks."""
     steps = _real_steps()
     seen = next(i for i, s in enumerate(steps) if s.action == "wait_for_image" and s.template == "login_button.png")
     clicked = next(i for i, s in enumerate(steps) if s.action == "click_until_image" and s.template == "login_button.png")

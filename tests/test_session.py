@@ -11,8 +11,7 @@ except RuntimeError:  # pyautogui can't import without a display
 
 @pytest.fixture
 def created(monkeypatch):
-    """Runs main() with everything past argument parsing faked; returns the
-    keyword arguments each ScreenActions was created with."""
+    """The keyword arguments each ScreenActions was created with."""
     made = []
 
     def fake_screen_actions(**kwargs):

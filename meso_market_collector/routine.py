@@ -1,10 +1,4 @@
-"""The launch -> login -> navigate -> record -> close routine, as data.
-
-Kept deliberately separate from anything that touches a real screen: `Step`
-and `run_routine` are pure dispatch logic, testable with a fake `actions`
-object. The real screen/process I/O lives in screen_actions.ScreenActions,
-which implements the same methods `run_routine` calls here.
-"""
+"""The collection routine as data, run against ScreenActions (or a test fake)."""
 from __future__ import annotations
 
 import json
@@ -40,9 +34,6 @@ def load_steps(path: Path) -> list[Step]:
 
 
 class GameActions(Protocol):
-    """What run_routine needs; screen_actions.ScreenActions implements this
-    for real, tests use a fake."""
-
     def launch(self, task_name: str) -> None: ...
     def wait_and_click_image(self, template: str) -> None: ...
     def wait_for_image(
@@ -92,8 +83,7 @@ def run_routine(steps: list[Step], task_name: str, actions: GameActions) -> None
             timing = {} if step.seconds is None else {"seconds": step.seconds}
             actions.click_image_if_present(step.template, confidence=step.confidence, **timing)
         elif step.action == "click_until_image":
-            # Only pass the tuning knobs a step actually sets, so the
-            # implementation's own defaults apply otherwise.
+            # Only pass what the step sets, so the implementation's defaults apply.
             tuning = {
                 name: value
                 for name, value in (("attempts", step.attempts), ("retry_seconds", step.retry_seconds))

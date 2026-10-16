@@ -1,8 +1,4 @@
-"""Real screen/process I/O backing routine.GameActions.
-
-Needs a real display and game; tests swap in fakes (see
-tests/test_screen_actions.py).
-"""
+"""The screen, window and process actions the routine runs."""
 from __future__ import annotations
 
 import subprocess
@@ -19,7 +15,7 @@ from .storage import FAILURE_SNAPSHOT_PREFIX, append_price_row, clear_old_snapsh
 try:
     import pyautogui
     import pygetwindow as gw
-except Exception as exc:  # pragma: no cover - environment dependent
+except Exception as exc:
     raise RuntimeError(
         "pyautogui could not find a display. Run this from a session that "
         "has GUI/screen access (e.g. the machine actually running the "
@@ -44,15 +40,13 @@ class ScreenActions:
         self.confidence = confidence
         self.templates_dir = templates_dir
         self.hold_seconds = hold_seconds
-        # Saved in the Notes of every row this run records (e.g. "manual").
         self.notes = notes
         self._readings: dict[str, int | None] = {}
         self._last_saved_row: dict = {}
         self._focus_target = None  # set by focus_window
 
     def _poll_until(self, check, seconds: float):
-        """Call `check` every poll_interval until it returns something
-        truthy, for up to `seconds`. Returns that value, or None on timeout."""
+        """check()'s first truthy result within `seconds`, or None."""
         deadline = time.monotonic() + seconds
         while True:
             result = check()
@@ -68,13 +62,11 @@ class ScreenActions:
         subprocess.run(["schtasks", "/run", "/tn", task_name], check=True)
 
     def launch(self, task_name: str) -> None:
-        # Via an elevated Scheduled Task, not the exe directly, to avoid a
-        # UAC prompt.
+        # Via a Scheduled Task, to avoid a UAC prompt.
         self._run_scheduled_task(task_name)
 
     def run_task(self, task_name: str) -> None:
-        # Used to close the game: it runs elevated, so only an elevated
-        # task's taskkill can end it.
+        # Closing the elevated game needs an elevated taskkill.
         self._run_scheduled_task(task_name)
 
     def wait_for_process_exit(self, processes: list[str]) -> None:
@@ -102,9 +94,7 @@ class ScreenActions:
     # Window focus
 
     def focus_window(self, window_title: str) -> bool:
-        # Needed before clicks (a click on an unfocused window may only
-        # activate it) and before image waits (screenshots only see what's
-        # on top). Polls because the window may not exist yet after launch.
+        # Clicks and screenshots only reach the window in front.
         windows = self._poll_until(lambda: gw.getWindowsWithTitle(window_title), self.timeout)
         if not windows:
             self._save_timeout_screenshot(window_title)
@@ -118,15 +108,12 @@ class ScreenActions:
             window.restore()
         for attempt in range(3):
             if attempt:
-                # A held Alt gets past Windows' foreground lock, which
-                # blocks focus changes from a process that wasn't the last
-                # to receive input.
+                # A held Alt gets past Windows' foreground lock.
                 self.hotkey(["alt"])
             try:
                 window.activate()
             except gw.PyGetWindowException as exc:
-                # pygetwindow raises on success too: "Error code from
-                # Windows: 0" means no error.
+                # pygetwindow raises even on success (error code 0).
                 if "Error code from Windows: 0" not in str(exc):
                     raise
             time.sleep(0.3)
@@ -141,9 +128,7 @@ class ScreenActions:
         return False
 
     def _ensure_focus(self) -> None:
-        """Refocus the game window if something else took focus, and refuse
-        to click if that fails rather than click into another window.
-        Compared by window handle, since other windows can share the title."""
+        """Refocus the game before a click, or refuse to click into another window."""
         if self._focus_target is None or gw.getActiveWindow() == self._focus_target:
             return
         if not self._activate(self._focus_target):
@@ -154,12 +139,9 @@ class ScreenActions:
     # Finding and clicking things on screen
 
     def _locate(self, template: str, confidence: float | None = None):
-        # Returns None when nothing matches (locateOnScreen raises instead),
-        # so callers' polling loops can retry.
         path = self.templates_dir / template if self.templates_dir else get_template_path(template)
         try:
-            # grayscale=False: in grayscale the Sell and Buy tab buttons,
-            # which differ mainly by color, match each other.
+            # In grayscale the Sell and Buy tab buttons match each other.
             return pyautogui.locateOnScreen(
                 str(path),
                 confidence=confidence if confidence is not None else self.confidence,
@@ -183,13 +165,11 @@ class ScreenActions:
         return self._poll_until(lambda: self._locate(template, confidence), seconds)
 
     def _save_timeout_screenshot(self, template: str) -> None:
-        # Shows what was on screen when an unattended run gave up.
         path = save_snapshot(f"{FAILURE_SNAPSHOT_PREFIX}{Path(template).stem}", pyautogui.screenshot())
         print(f"Saved a screenshot of the timeout to {path}", flush=True)
 
     def wait_for_stable_image(self, template: str):
-        """Wait until the template stays found for `stable_seconds` - i.e.
-        it has finished animating in and is safe to click."""
+        """Wait until the template stops moving, so it's safe to click."""
         deadline = time.monotonic() + self.timeout
         stable_since = None
         while time.monotonic() < deadline:
@@ -212,16 +192,12 @@ class ScreenActions:
     def click_image_if_present(
         self, template: str, seconds: float = 10.0, confidence: float | None = None
     ) -> None:
-        """Click `template` if it shows up within `seconds`; otherwise carry
-        on. For a click that's only sometimes needed, e.g. the Sell tab
-        when the market opened on the Buy tab."""
         box = self._poll_for(template, seconds, confidence)
         if box:
             self._click_box(box)
 
     def _click_box(self, box) -> None:
-        # Held, not pyautogui.click(): games poll input once per frame and
-        # miss an instant down/up.
+        # Held, not pyautogui.click(): games miss an instant down/up.
         self._ensure_focus()
         pyautogui.moveTo(pyautogui.center(box))
         pyautogui.mouseDown(_pause=False)
@@ -237,10 +213,7 @@ class ScreenActions:
         attempts: int = 3,
         retry_seconds: float = 20.0,
     ) -> None:
-        """Click `template`, then wait for `until`, re-clicking every
-        `retry_seconds` (up to `attempts` clicks) while `template` is still
-        showing. After the last click, waits normally, printing `message`
-        so the step can be finished by hand."""
+        """Click `template` until `until` appears, up to `attempts` clicks."""
         box = self.wait_for_image(template, confidence=confidence)
         self._record_click(template, 1)
         self._click_box(box)
@@ -264,8 +237,7 @@ class ScreenActions:
         print(f"{until!r} appeared after click {clicks}", flush=True)
 
     def _record_click(self, template: str, n: int) -> None:
-        # Diagnostic for clicks that sometimes don't register: keeps the
-        # screen as it was just before each one, for comparison.
+        # Diagnostic: the screen just before each click.
         path = save_snapshot(f"click{n}_{Path(template).stem}", pyautogui.screenshot())
         active = gw.getActiveWindow()
         print(
@@ -279,7 +251,6 @@ class ScreenActions:
         self.click_image(template)
 
     def press_key(self, key: str) -> None:
-        # Held, like clicks - see _click_box.
         self.hotkey([key])
 
     def hotkey(self, keys: list[str]) -> None:
@@ -293,22 +264,18 @@ class ScreenActions:
     # Prices
 
     def record_prices(self, regions: dict[str, str]) -> None:
-        # `regions` maps a region name to the CSV column to record it
-        # under. Readings accumulate until save_price_row, since one row
-        # combines the Sell and Buy tabs.
+        # Readings accumulate until save_price_row: one row spans both tabs.
         regions_by_name = {r.name: r for r in load_regions()}
         for name, label in regions.items():
             region = regions_by_name[name]
             image = capture_region(region)
             price = parse_price(image)
-            # Saved every time, named with the OCR result: a misread digit
-            # still parses, so the crop is the only way to check it.
+            # Every crop is kept: a misread digit still parses.
             save_snapshot(f"{label}_{price if price is not None else 'unreadable'}", image)
             self._readings[label] = price
 
     def save_price_row(self) -> None:
-        # A suspect price is kept as read and flagged in Notes, not
-        # blanked - a blank would make post_price_row refuse the row.
+        # A suspect price is flagged, not blanked: a blank would block the post.
         suspect = find_implausible_prices(self._readings)
         notes = self.notes
         if suspect:
@@ -333,7 +300,5 @@ class ScreenActions:
         input(f"\n{message}\n(press Enter to continue) ")
 
     def wait(self, seconds: float) -> None:
-        # For something visible before it's usable, where click-and-retry
-        # fails: a missed click leaves the cursor hovering the button, and
-        # its hover look no longer matches the template.
+        # For something that's visible before it's usable.
         time.sleep(seconds)

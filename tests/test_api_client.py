@@ -71,10 +71,6 @@ def test_build_price_payload_rejects_a_collection_time_without_a_time_zone():
 
 
 def test_build_price_payload_raises_on_missing_price(capsys):
-    # A `None` price (ScreenActions.record_prices' value when OCR couldn't
-    # read a box) must never silently become a fabricated 0 sent to
-    # Tracker - see the incident this guards against in api_client.py's
-    # build_price_payload docstring.
     row = dict(COMPLETE_ROW, **{"buy100M": None})
 
     with pytest.raises(ValueError, match="buy100M"):
@@ -84,8 +80,6 @@ def test_build_price_payload_raises_on_missing_price(capsys):
 
 
 def test_build_price_payload_raises_on_missing_price_key():
-    # Same as an explicit None - a column absent from the row entirely
-    # (e.g. a routine.json authoring gap) is just as unreadable.
     row = {k: v for k, v in COMPLETE_ROW.items() if k != "sell10B"}
 
     with pytest.raises(ValueError, match="sell10B"):
@@ -133,7 +127,7 @@ def test_post_price_row_sends_secret_header_when_configured(mock_post, monkeypat
 
     assert mock_post.call_args.kwargs["headers"] == {"x-record-price-secret": "s3cret"}
     out = capsys.readouterr()
-    assert "s3cret" not in out.out + out.err  # never logged
+    assert "s3cret" not in out.out + out.err
 
 
 @patch("meso_market_collector.api_client.requests.post")
@@ -148,17 +142,13 @@ def test_post_price_row_posts_without_header_and_warns_when_no_secret(mock_post,
 
 @patch("meso_market_collector.api_client.requests.post")
 def test_post_price_row_succeeds_when_recordPrice_returns_an_id(mock_post, capsys):
-    # record_price returns the new row's id as a String (schema.py), not a
-    # boolean.
     mock_post.return_value = _fake_response({"data": {"recordPrice": "42"}})
 
-    post_price_row(COMPLETE_ROW, url="https://tracker.example/graphql")  # must not raise
+    post_price_row(COMPLETE_ROW, url="https://tracker.example/graphql")
 
     args, kwargs = mock_post.call_args
     assert args[0] == "https://tracker.example/graphql"
     assert kwargs["json"]["variables"]["price"]["average"] == COMPLETE_ROW["average"]
-    # printed (not just silently discarded) so the id is available for
-    # cross-referencing against Tracker/Supabase later.
     assert "42" in capsys.readouterr().out
 
 
@@ -191,9 +181,6 @@ def test_post_price_row_raises_when_tracker_rejects_the_datetime(mock_post):
 
 @patch("meso_market_collector.api_client.requests.post")
 def test_post_price_row_raises_on_graphql_errors(mock_post, capsys):
-    # HTTP 200 (raise_for_status doesn't fire) but the body carries a
-    # GraphQL-level error - the exact case that slipped through silently
-    # before this check existed (caught via CloudWatch, not the Collector).
     mock_post.return_value = _fake_response(
         {"errors": [{"message": "average must be a positive integer"}], "data": None}
     )
@@ -206,8 +193,6 @@ def test_post_price_row_raises_on_graphql_errors(mock_post, capsys):
 
 @patch("meso_market_collector.api_client.requests.post")
 def test_post_price_row_raises_when_recordPrice_id_is_empty(mock_post):
-    # No `errors`, but the mutation didn't actually return an id either -
-    # still shouldn't be treated as a successful write.
     mock_post.return_value = _fake_response({"data": {"recordPrice": ""}})
 
     with pytest.raises(ValueError, match="did not confirm"):
@@ -225,10 +210,6 @@ def test_post_price_row_raises_when_data_missing_entirely(mock_post):
 @patch("meso_market_collector.api_client.requests.post")
 @pytest.mark.parametrize("placeholder", ["None", "null", "NaN", "undefined", "  none  "])
 def test_post_price_row_raises_on_placeholder_id(mock_post, placeholder):
-    # Real incident: a Tracker-side insert that itself returned `None` had
-    # its resolver do `str(price_id)`, producing the literal string "None" -
-    # non-empty, so a bare truthiness check let it through as a false
-    # success. Covers case and surrounding whitespace too.
     mock_post.return_value = _fake_response({"data": {"recordPrice": placeholder}})
 
     with pytest.raises(ValueError, match="did not confirm"):
@@ -237,8 +218,6 @@ def test_post_price_row_raises_on_placeholder_id(mock_post, placeholder):
 
 @patch("meso_market_collector.api_client.requests.post")
 def test_post_price_row_still_propagates_http_level_errors(mock_post):
-    # raise_for_status() must still fire, and fire before any body parsing -
-    # a transport-level failure shouldn't be masked by the new checks below it.
     mock_post.return_value = _fake_response(
         {"unreachable": "body should never be read"},
         raise_for_status_error=requests.HTTPError("500 Server Error"),

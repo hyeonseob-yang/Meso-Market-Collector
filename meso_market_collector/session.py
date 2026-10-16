@@ -36,9 +36,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    # The game runs elevated (via the launch task), and Windows silently
-    # drops simulated input sent to an elevated window from a
-    # non-elevated process - clicks/keys would just do nothing, no error.
+    # Windows silently drops input sent to the elevated game from a non-elevated process.
     if not ctypes.windll.shell32.IsUserAnAdmin():
         print(
             "WARNING: not running elevated - simulated clicks/keys won't "
