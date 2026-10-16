@@ -50,6 +50,18 @@ class ScreenActions:
         self._last_saved_row: dict = {}
         self._focus_target = None  # set by focus_window
 
+    def _poll_until(self, check, seconds: float):
+        """Call `check` every poll_interval until it returns something
+        truthy, for up to `seconds`. Returns that value, or None on timeout."""
+        deadline = time.monotonic() + seconds
+        while True:
+            result = check()
+            if result:
+                return result
+            if time.monotonic() >= deadline:
+                return None
+            time.sleep(self.poll_interval)
+
     # Processes
 
     def _run_scheduled_task(self, task_name: str) -> None:
@@ -67,12 +79,9 @@ class ScreenActions:
 
     def wait_for_process_exit(self, processes: list[str]) -> None:
         # schtasks /run returns when a task starts, not when it finishes.
-        deadline = time.monotonic() + self.timeout
-        while time.monotonic() < deadline:
-            running = [p for p in processes if self._is_running(p)]
-            if not running:
-                return
-            time.sleep(self.poll_interval)
+        if self._poll_until(lambda: not any(self._is_running(p) for p in processes), self.timeout):
+            return
+        running = [p for p in processes if self._is_running(p)]
         raise TimeoutError(f"Timed out waiting for {running} to exit")
 
     def record_leftovers(self, processes: list[str]) -> None:
@@ -96,12 +105,10 @@ class ScreenActions:
         # Needed before clicks (a click on an unfocused window may only
         # activate it) and before image waits (screenshots only see what's
         # on top). Polls because the window may not exist yet after launch.
-        deadline = time.monotonic() + self.timeout
-        while not (windows := gw.getWindowsWithTitle(window_title)):
-            if time.monotonic() >= deadline:
-                self._save_timeout_screenshot(window_title)
-                raise TimeoutError(f"Timed out waiting for a window with title containing {window_title!r}")
-            time.sleep(self.poll_interval)
+        windows = self._poll_until(lambda: gw.getWindowsWithTitle(window_title), self.timeout)
+        if not windows:
+            self._save_timeout_screenshot(window_title)
+            raise TimeoutError(f"Timed out waiting for a window with title containing {window_title!r}")
         window = windows[0]
         self._focus_target = window  # for _ensure_focus
         return self._activate(window)
@@ -173,13 +180,7 @@ class ScreenActions:
         raise TimeoutError(f"Timed out waiting for {template!r} to appear")
 
     def _poll_for(self, template: str, seconds: float, confidence: float | None = None):
-        deadline = time.monotonic() + seconds
-        while time.monotonic() < deadline:
-            box = self._locate(template, confidence)
-            if box:
-                return box
-            time.sleep(self.poll_interval)
-        return None
+        return self._poll_until(lambda: self._locate(template, confidence), seconds)
 
     def _save_timeout_screenshot(self, template: str) -> None:
         # Shows what was on screen when an unattended run gave up.

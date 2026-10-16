@@ -128,6 +128,25 @@ def test_record_leftovers_does_nothing_when_nothing_is_running(monkeypatch, scre
     assert capsys.readouterr().out == ""
 
 
+def test_wait_for_process_exit_returns_once_the_processes_are_gone(monkeypatch, clock):
+    monkeypatch.setattr(screen_actions.ScreenActions, "_is_running", lambda self, name: clock.now < 1.0)
+
+    screen_actions.ScreenActions(poll_interval=0.5, timeout=10).wait_for_process_exit(["MapleStory.exe"])
+
+    assert 1.0 <= clock.now < 10
+
+
+def test_wait_for_process_exit_times_out_naming_what_is_still_running(monkeypatch, clock):
+    _running(monkeypatch, "MapleStory.exe")
+
+    with pytest.raises(TimeoutError, match=r"\['MapleStory.exe'\]"):
+        screen_actions.ScreenActions(poll_interval=0.5, timeout=3).wait_for_process_exit(
+            ["MapleStory.exe", "nexon_client.exe"]
+        )
+
+    assert clock.now >= 3
+
+
 class FocusableWindow(FakeWindow):
     """A window that actually takes focus when activated (unless `stuck`)."""
 
