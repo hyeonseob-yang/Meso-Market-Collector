@@ -69,7 +69,7 @@ def test_find_implausible_prices_ignores_missing_values():
 def test_prepare_image_grayscales_pads_and_upscales_3x():
     prepared = _prepare_image(Image.new("RGB", (65, 20), (120, 130, 140)))
 
-    assert prepared.mode == "L"
+    assert prepared.mode == "L"  # grayscale
     # 6px of padding on every side, then 3x: (65 + 12) * 3 by (20 + 12) * 3
     assert prepared.size == (231, 96)
 
