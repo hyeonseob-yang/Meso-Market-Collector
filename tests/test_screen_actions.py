@@ -1,6 +1,6 @@
 """ScreenActions with pyautogui, pygetwindow and time faked."""
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
@@ -396,11 +396,9 @@ def test_save_price_row_keeps_the_runs_notes_alongside_a_misread_note(saved_rows
 
 
 def test_clear_old_snapshots_passes_the_failure_limit_through(monkeypatch):
-    calls = []
-    monkeypatch.setattr(
-        screen_actions, "clear_old_snapshots", lambda max_age_days, **limits: calls.append((max_age_days, limits))
-    )
+    clear = create_autospec(screen_actions.clear_old_snapshots)
+    monkeypatch.setattr(screen_actions, "clear_old_snapshots", clear)
 
     screen_actions.ScreenActions().clear_old_snapshots(7, failure_max_age_days=90)
 
-    assert calls == [(7, {"failure_max_age_days": 90})]
+    clear.assert_called_once_with(7, failure_max_age_days=90)
