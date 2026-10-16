@@ -1,4 +1,4 @@
-"""Real screen/process I/O backing routine.GameActions.
+"""Real screen/process I/O for routine.run_routine.
 
 Needs a real display and game; tests swap in fakes (see
 tests/test_screen_actions.py).
