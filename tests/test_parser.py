@@ -1,3 +1,5 @@
+"""parse_price needs the real Tesseract binary, so it's verified live; the
+text and plausibility logic around it is tested here."""
 from PIL import Image
 
 import pytest
