@@ -59,16 +59,24 @@ def find_implausible_prices(row: dict[str, int | None]) -> list[str]:
     present = {column: value for column, value in row.items() if isinstance(value, int)}
     if not present:
         return []
+    # A dropped or extra digit puts a price under half or over double the row's median.
     overall = median(present.values())
-    bad = [c for c, v in present.items() if not overall / 2 <= v <= overall * 2]
+    misread = [column for column, value in present.items() if not overall / 2 <= value <= overall * 2]
 
+    # A wrong digit that keeps the length (427 read as 472) is caught against
+    # its own side's tiers, leaving out what's already flagged so it can't
+    # skew the side's median.
     for side in (_BUY_TIERS, _SELL_TIERS):
-        tiers = {c: present[c] for c in side if c in present and c not in bad}
+        tiers = {column: present[column] for column in side if column in present and column not in misread}
         if len(tiers) < 2:
             continue
         side_median = median(tiers.values())
-        bad += [c for c, v in tiers.items() if abs(v - side_median) > side_median * _MAX_TIER_DEVIATION]
-    return bad
+        misread += [
+            column
+            for column, value in tiers.items()
+            if abs(value - side_median) > side_median * _MAX_TIER_DEVIATION
+        ]
+    return misread
 
 
 def parse_price(image: Image.Image) -> int | None:
