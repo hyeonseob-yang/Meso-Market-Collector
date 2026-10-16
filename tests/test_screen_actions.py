@@ -364,9 +364,8 @@ def test_save_price_row_saves_and_posts_the_same_row_with_its_collection_time(sa
 
 
 def test_save_price_row_keeps_an_implausible_price_and_notes_it(saved_rows):
-    """A price that doesn't fit the row (427 read as 42) is recorded as
-    read, with a note naming it - not blanked, which made the Tracker post
-    refuse the row and fail the run."""
+    """A price that doesn't fit the row (427 read as 42) is kept as read and
+    named in the notes - a blank would stop the row being posted to Tracker."""
     actions = screen_actions.ScreenActions()
     actions._readings = _readings(buy_100m=42)
 
