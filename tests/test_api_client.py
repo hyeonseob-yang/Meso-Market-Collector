@@ -72,9 +72,7 @@ def test_build_price_payload_rejects_a_collection_time_without_a_time_zone():
 
 def test_build_price_payload_raises_on_missing_price(capsys):
     # A `None` price (ScreenActions.record_prices' value when OCR couldn't
-    # read a box) must never silently become a fabricated 0 sent to
-    # Tracker - see the incident this guards against in api_client.py's
-    # build_price_payload docstring.
+    # read a box) must never silently become a fabricated 0 sent to Tracker.
     row = dict(COMPLETE_ROW, **{"buy100M": None})
 
     with pytest.raises(ValueError, match="buy100M"):
