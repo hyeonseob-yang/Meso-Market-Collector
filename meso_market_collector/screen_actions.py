@@ -106,7 +106,7 @@ class ScreenActions:
         for attempt in range(3):
             if attempt:
                 # A held Alt gets past Windows' foreground lock.
-                self.hotkey(["alt"])
+                self._hotkey(["alt"])
             try:
                 window.activate()
             except gw.PyGetWindowException as exc:
@@ -124,7 +124,7 @@ class ScreenActions:
         )
         return False
 
-    def hotkey(self, keys: list[str]) -> None:
+    def _hotkey(self, keys: list[str]) -> None:
         for key in keys:
             pyautogui.keyDown(key, _pause=False)
         time.sleep(self.hold_seconds)
