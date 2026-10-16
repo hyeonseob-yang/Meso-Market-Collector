@@ -56,9 +56,9 @@ Inside a longer function, separate its distinct steps (e.g. validate, then
 build, then return) with a single blank line. Use this sparingly; short
 functions don't need it.
 
-Keep comments and docstrings minimal: at most a line or two giving a reason
-the code doesn't show, and none where the code is self-explanatory. Put the
-history of a change — what was tried, what went wrong — in the commit
-message, not the code. The exception is a usage header at the top of a
-standalone tool (see `tools/find_coords.py`): what it does, when to use it,
-and the exact command.
+A comment or docstring should give a reason the code doesn't show. Leave out
+filler, and anything the code itself makes clearer. Something complicated can
+take a longer comment; there's no line limit. Put the history of a change —
+what was tried, what went wrong — in the commit message, not the code. A
+standalone tool starts with a usage header (see `tools/find_coords.py`): what
+it does, when to use it, and the exact command.
