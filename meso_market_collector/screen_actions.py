@@ -168,7 +168,7 @@ class ScreenActions:
         print(f"Saved a screenshot of the timeout to {path}", flush=True)
 
     def wait_for_stable_image(self, template: str):
-        """Wait until the template stops moving, so it's safe to click."""
+        """Wait until the template has been found continuously for `stable_seconds`, so it's safe to click."""
         deadline = time.monotonic() + self.timeout
         stable_since = None
         while time.monotonic() < deadline:
