@@ -176,36 +176,60 @@ PROCESSES = ["MapleStory.exe", "nexon_client.exe"]
 @pytest.mark.parametrize(
     "step, call",
     [
-        (Step(action="launch"), ("launch", "the-launch-task")),
-        (Step(action="press_key", key="esc"), ("press_key", "esc")),
-        (Step(action="hotkey", keys=["alt", "f4"]), ("hotkey", ("alt", "f4"))),
-        (Step(action="focus_window", window_title="MapleStory"), ("focus_window", "MapleStory")),
-        (Step(action="run_task", task_name="SomeOtherTask"), ("run_task", "SomeOtherTask")),
-        (Step(action="wait", seconds=25), ("wait", 25)),
-        (Step(action="wait_for_user", message="do the thing"), ("wait_for_user", "do the thing")),
-        (Step(action="save_price_row"), ("save_price_row",)),
-        (Step(action="post_price_row"), ("post_price_row",)),
-        (Step(action="wait_for_process_exit", processes=PROCESSES), ("wait_for_process_exit", tuple(PROCESSES))),
-        (Step(action="record_leftovers", processes=PROCESSES), ("record_leftovers", tuple(PROCESSES))),
-        (Step(action="wait_for_image", template="a.png"), ("wait_for_image", "a.png", None, None)),
-        (
+        pytest.param(Step(action="launch"), ("launch", "the-launch-task"), id="launch"),
+        pytest.param(Step(action="press_key", key="esc"), ("press_key", "esc"), id="press_key"),
+        pytest.param(Step(action="hotkey", keys=["alt", "f4"]), ("hotkey", ("alt", "f4")), id="hotkey"),
+        pytest.param(
+            Step(action="focus_window", window_title="MapleStory"), ("focus_window", "MapleStory"), id="focus_window"
+        ),
+        pytest.param(Step(action="run_task", task_name="SomeOtherTask"), ("run_task", "SomeOtherTask"), id="run_task"),
+        pytest.param(Step(action="wait", seconds=25), ("wait", 25), id="wait"),
+        pytest.param(
+            Step(action="wait_for_user", message="do the thing"), ("wait_for_user", "do the thing"), id="wait_for_user"
+        ),
+        pytest.param(Step(action="save_price_row"), ("save_price_row",), id="save_price_row"),
+        pytest.param(Step(action="post_price_row"), ("post_price_row",), id="post_price_row"),
+        pytest.param(
+            Step(action="wait_for_process_exit", processes=PROCESSES),
+            ("wait_for_process_exit", tuple(PROCESSES)),
+            id="wait_for_process_exit",
+        ),
+        pytest.param(
+            Step(action="record_leftovers", processes=PROCESSES),
+            ("record_leftovers", tuple(PROCESSES)),
+            id="record_leftovers",
+        ),
+        pytest.param(
+            Step(action="wait_for_image", template="a.png"),
+            ("wait_for_image", "a.png", None, None),
+            id="wait_for_image",
+        ),
+        pytest.param(
             Step(action="wait_for_image", template="a.png", message="do the thing", confidence=0.986),
             ("wait_for_image", "a.png", "do the thing", 0.986),
+            id="wait_for_image_with_message_and_confidence",
         ),
-        (Step(action="click_image", template="a.png", confidence=0.95), ("click_image", "a.png", 0.95)),
-        (
+        pytest.param(
+            Step(action="click_image", template="a.png", confidence=0.95),
+            ("click_image", "a.png", 0.95),
+            id="click_image",
+        ),
+        pytest.param(
             Step(action="click_image_if_present", template="a.png"),
             ("click_image_if_present", "a.png", None, {}),
+            id="click_image_if_present",
         ),
-        (
+        pytest.param(
             Step(action="click_image_if_present", template="a.png", seconds=10),
             ("click_image_if_present", "a.png", None, {"seconds": 10}),
+            id="click_image_if_present_with_seconds",
         ),
-        (
+        pytest.param(
             Step(action="click_until_image", template="a.png", until="b.png"),
             ("click_until_image", "a.png", "b.png", None, None, {}),
+            id="click_until_image",
         ),
-        (
+        pytest.param(
             Step(
                 action="click_until_image",
                 template="a.png",
@@ -216,34 +240,18 @@ PROCESSES = ["MapleStory.exe", "nexon_client.exe"]
                 retry_seconds=10,
             ),
             ("click_until_image", "a.png", "b.png", "click it by hand", 0.986, {"attempts": 5, "retry_seconds": 10}),
+            id="click_until_image_with_tuning",
         ),
-        (Step(action="clear_old_snapshots", max_age_days=7), ("clear_old_snapshots", 7, {})),
-        (
+        pytest.param(
+            Step(action="clear_old_snapshots", max_age_days=7),
+            ("clear_old_snapshots", 7, {}),
+            id="clear_old_snapshots",
+        ),
+        pytest.param(
             Step(action="clear_old_snapshots", max_age_days=7, failure_max_age_days=90),
             ("clear_old_snapshots", 7, {"failure_max_age_days": 90}),
+            id="clear_old_snapshots_with_failure_limit",
         ),
-    ],
-    ids=[
-        "launch",
-        "press_key",
-        "hotkey",
-        "focus_window",
-        "run_task",
-        "wait",
-        "wait_for_user",
-        "save_price_row",
-        "post_price_row",
-        "wait_for_process_exit",
-        "record_leftovers",
-        "wait_for_image",
-        "wait_for_image_with_message_and_confidence",
-        "click_image",
-        "click_image_if_present",
-        "click_image_if_present_with_seconds",
-        "click_until_image",
-        "click_until_image_with_tuning",
-        "clear_old_snapshots",
-        "clear_old_snapshots_with_failure_limit",
     ],
 )
 def test_run_routine_dispatches_each_action(step, call):
