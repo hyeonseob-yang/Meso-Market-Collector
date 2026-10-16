@@ -50,20 +50,7 @@ class ScreenActions:
         self._last_saved_row: dict = {}
         self._focus_target = None  # set by focus_window
 
-    def _locate(self, template: str, confidence: float | None = None):
-        # Returns None when nothing matches (locateOnScreen raises instead),
-        # so callers' polling loops can retry.
-        path = self.templates_dir / template if self.templates_dir else get_template_path(template)
-        try:
-            # grayscale=False: in grayscale the Sell and Buy tab buttons,
-            # which differ mainly by color, match each other.
-            return pyautogui.locateOnScreen(
-                str(path),
-                confidence=confidence if confidence is not None else self.confidence,
-                grayscale=False,
-            )
-        except pyautogui.ImageNotFoundException:
-            return None
+    # Processes
 
     def _run_scheduled_task(self, task_name: str) -> None:
         subprocess.run(["schtasks", "/run", "/tn", task_name], check=True)
@@ -102,6 +89,77 @@ class ScreenActions:
         ).stdout
         # No match prints an "INFO: ..." line instead of a CSV row.
         return f'"{image_name.lower()}"' in out.lower()
+
+    # Window focus
+
+    def focus_window(self, window_title: str) -> bool:
+        # Needed before clicks (a click on an unfocused window may only
+        # activate it) and before image waits (screenshots only see what's
+        # on top). Polls because the window may not exist yet after launch.
+        deadline = time.monotonic() + self.timeout
+        while not (windows := gw.getWindowsWithTitle(window_title)):
+            if time.monotonic() >= deadline:
+                self._save_timeout_screenshot(window_title)
+                raise TimeoutError(f"Timed out waiting for a window with title containing {window_title!r}")
+            time.sleep(self.poll_interval)
+        window = windows[0]
+        self._focus_target = window  # for _ensure_focus
+        return self._activate(window)
+
+    def _activate(self, window) -> bool:
+        if window.isMinimized:
+            window.restore()
+        for attempt in range(3):
+            if attempt:
+                # A held Alt gets past Windows' foreground lock, which
+                # blocks focus changes from a process that wasn't the last
+                # to receive input.
+                self.hotkey(["alt"])
+            try:
+                window.activate()
+            except gw.PyGetWindowException as exc:
+                # pygetwindow raises on success too: "Error code from
+                # Windows: 0" means no error.
+                if "Error code from Windows: 0" not in str(exc):
+                    raise
+            time.sleep(0.3)
+            if gw.getActiveWindow() == window:
+                return True
+        active = gw.getActiveWindow()
+        print(
+            f"WARNING: couldn't focus {window.title!r} - "
+            f"{active.title if active else 'nothing'!r} has focus instead",
+            flush=True,
+        )
+        return False
+
+    def _ensure_focus(self) -> None:
+        """Refocus the game window if something else took focus, and refuse
+        to click if that fails rather than click into another window.
+        Compared by window handle, since other windows can share the title."""
+        if self._focus_target is None or gw.getActiveWindow() == self._focus_target:
+            return
+        if not self._activate(self._focus_target):
+            raise RuntimeError(
+                f"Couldn't bring {self._focus_target.title!r} back into focus before clicking"
+            )
+
+    # Finding and clicking things on screen
+
+    def _locate(self, template: str, confidence: float | None = None):
+        # Returns None when nothing matches (locateOnScreen raises instead),
+        # so callers' polling loops can retry.
+        path = self.templates_dir / template if self.templates_dir else get_template_path(template)
+        try:
+            # grayscale=False: in grayscale the Sell and Buy tab buttons,
+            # which differ mainly by color, match each other.
+            return pyautogui.locateOnScreen(
+                str(path),
+                confidence=confidence if confidence is not None else self.confidence,
+                grayscale=False,
+            )
+        except pyautogui.ImageNotFoundException:
+            return None
 
     def wait_for_image(
         self, template: str, message: str | None = None, confidence: float | None = None
@@ -169,17 +227,6 @@ class ScreenActions:
         time.sleep(self.hold_seconds)
         pyautogui.mouseUp()
 
-    def _ensure_focus(self) -> None:
-        """Refocus the game window if something else took focus, and refuse
-        to click if that fails rather than click into another window.
-        Compared by window handle, since other windows can share the title."""
-        if self._focus_target is None or gw.getActiveWindow() == self._focus_target:
-            return
-        if not self._activate(self._focus_target):
-            raise RuntimeError(
-                f"Couldn't bring {self._focus_target.title!r} back into focus before clicking"
-            )
-
     def click_until_image(
         self,
         template: str,
@@ -230,6 +277,20 @@ class ScreenActions:
     def wait_and_click_image(self, template: str) -> None:
         self.click_image(template)
 
+    def press_key(self, key: str) -> None:
+        # Held, like clicks - see _click_box.
+        self.hotkey([key])
+
+    def hotkey(self, keys: list[str]) -> None:
+        for key in keys:
+            pyautogui.keyDown(key, _pause=False)
+        time.sleep(self.hold_seconds)
+        for key in reversed(keys):
+            pyautogui.keyUp(key, _pause=False)
+        time.sleep(pyautogui.PAUSE)
+
+    # Prices
+
     def record_prices(self, regions: dict[str, str]) -> None:
         # `regions` maps a region name to the CSV column to record it
         # under. Readings accumulate until save_price_row, since one row
@@ -265,17 +326,7 @@ class ScreenActions:
     def clear_old_snapshots(self, max_age_days: float, failure_max_age_days: float | None = None) -> None:
         clear_old_snapshots(max_age_days, failure_max_age_days=failure_max_age_days)
 
-    def press_key(self, key: str) -> None:
-        # Held, like clicks - see _click_box.
-        self.hotkey([key])
-
-    def hotkey(self, keys: list[str]) -> None:
-        for key in keys:
-            pyautogui.keyDown(key, _pause=False)
-        time.sleep(self.hold_seconds)
-        for key in reversed(keys):
-            pyautogui.keyUp(key, _pause=False)
-        time.sleep(pyautogui.PAUSE)
+    # Pauses
 
     def wait_for_user(self, message: str) -> None:
         input(f"\n{message}\n(press Enter to continue) ")
@@ -285,44 +336,3 @@ class ScreenActions:
         # fails: a missed click leaves the cursor hovering the button, and
         # its hover look no longer matches the template.
         time.sleep(seconds)
-
-    def focus_window(self, window_title: str) -> bool:
-        # Needed before clicks (a click on an unfocused window may only
-        # activate it) and before image waits (screenshots only see what's
-        # on top). Polls because the window may not exist yet after launch.
-        deadline = time.monotonic() + self.timeout
-        while not (windows := gw.getWindowsWithTitle(window_title)):
-            if time.monotonic() >= deadline:
-                self._save_timeout_screenshot(window_title)
-                raise TimeoutError(f"Timed out waiting for a window with title containing {window_title!r}")
-            time.sleep(self.poll_interval)
-        window = windows[0]
-        self._focus_target = window  # for _ensure_focus
-        return self._activate(window)
-
-    def _activate(self, window) -> bool:
-        if window.isMinimized:
-            window.restore()
-        for attempt in range(3):
-            if attempt:
-                # A held Alt gets past Windows' foreground lock, which
-                # blocks focus changes from a process that wasn't the last
-                # to receive input.
-                self.hotkey(["alt"])
-            try:
-                window.activate()
-            except gw.PyGetWindowException as exc:
-                # pygetwindow raises on success too: "Error code from
-                # Windows: 0" means no error.
-                if "Error code from Windows: 0" not in str(exc):
-                    raise
-            time.sleep(0.3)
-            if gw.getActiveWindow() == window:
-                return True
-        active = gw.getActiveWindow()
-        print(
-            f"WARNING: couldn't focus {window.title!r} - "
-            f"{active.title if active else 'nothing'!r} has focus instead",
-            flush=True,
-        )
-        return False
