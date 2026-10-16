@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from unittest.mock import call, create_autospec
 
 import pytest
 
@@ -7,65 +8,14 @@ from meso_market_collector.routine import Step, load_steps, run_routine
 from meso_market_collector.storage import PRICE_FIELDS
 
 
-class FakeActions:
-    """Records every call made on it, in order."""
-
-    def __init__(self):
-        self.calls: list[tuple] = []
-
-    def launch(self, task_name):
-        self.calls.append(("launch", task_name))
-
-    def wait_for_image(self, template, message=None, confidence=None):
-        self.calls.append(("wait_for_image", template, message, confidence))
-
-    def wait_for_stable_image(self, template):
-        self.calls.append(("wait_for_stable_image", template))
-
-    def click_image(self, template, confidence=None):
-        self.calls.append(("click_image", template, confidence))
-
-    def click_image_if_present(self, template, confidence=None, **timing):
-        self.calls.append(("click_image_if_present", template, confidence, timing))
-
-    def click_until_image(self, template, until, message=None, confidence=None, **tuning):
-        self.calls.append(("click_until_image", template, until, message, confidence, tuning))
-
-    def record_prices(self, regions):
-        self.calls.append(("record_prices", dict(regions)))
-
-    def press_key(self, key):
-        self.calls.append(("press_key", key))
-
-    def hotkey(self, keys):
-        self.calls.append(("hotkey", tuple(keys)))
-
-    def focus_window(self, window_title):
-        self.calls.append(("focus_window", window_title))
-
-    def run_task(self, task_name):
-        self.calls.append(("run_task", task_name))
-
-    def wait_for_process_exit(self, processes):
-        self.calls.append(("wait_for_process_exit", tuple(processes)))
-
-    def record_leftovers(self, processes):
-        self.calls.append(("record_leftovers", tuple(processes)))
-
-    def wait_for_user(self, message):
-        self.calls.append(("wait_for_user", message))
-
-    def wait(self, seconds):
-        self.calls.append(("wait", seconds))
-
-    def save_price_row(self):
-        self.calls.append(("save_price_row",))
-
-    def post_price_row(self):
-        self.calls.append(("post_price_row",))
-
-    def clear_old_snapshots(self, max_age_days, **limits):
-        self.calls.append(("clear_old_snapshots", max_age_days, limits))
+@pytest.fixture
+def actions():
+    """A mock with ScreenActions' real methods and signatures, recording each call."""
+    try:
+        from meso_market_collector.screen_actions import ScreenActions
+    except RuntimeError:  # pyautogui can't import without a display
+        pytest.skip("screen_actions needs a display to import")
+    return create_autospec(ScreenActions, instance=True)
 
 
 def _real_steps():
@@ -124,7 +74,7 @@ def test_load_steps_parses_json(tmp_path):
     ]
 
 
-def test_run_routine_dispatches_each_step_in_order():
+def test_run_routine_dispatches_each_step_in_order(actions):
     sell_regions = {"meso_1": "average", "meso_2": "sell100M", "meso_3": "sell1B", "meso_4": "sell10B"}
     buy_regions = {"meso_2": "buy100M", "meso_3": "buy1B", "meso_4": "buy10B"}
     steps = [
@@ -148,22 +98,20 @@ def test_run_routine_dispatches_each_step_in_order():
         Step(action="run_task", task_name="MesoMarketCollector_KillMapleStory"),
         Step(action="run_task", task_name="MesoMarketCollector_KillNexonLauncher"),
     ]
-    actions = FakeActions()
-
     run_routine(steps, task_name="MesoMarketCollector_MapleStoryViaLauncher", actions=actions)
 
-    assert actions.calls == [
-        ("launch", "MesoMarketCollector_MapleStoryViaLauncher"),
-        ("focus_window", "MapleStory"),
-        ("wait_for_image", "login_button.png", None, None),
-        ("wait_for_image", "sell_mesos_active.png", "Log in and navigate to the Meso Market Sell tab", None),
-        ("record_prices", sell_regions),
-        ("wait_for_image", "buy_mesos_active.png", "Click the Buy Mesos tab", None),
-        ("record_prices", buy_regions),
-        ("save_price_row",),
-        ("post_price_row",),
-        ("run_task", "MesoMarketCollector_KillMapleStory"),
-        ("run_task", "MesoMarketCollector_KillNexonLauncher"),
+    assert actions.mock_calls == [
+        call.launch("MesoMarketCollector_MapleStoryViaLauncher"),
+        call.focus_window("MapleStory"),
+        call.wait_for_image("login_button.png", None, None),
+        call.wait_for_image("sell_mesos_active.png", "Log in and navigate to the Meso Market Sell tab", None),
+        call.record_prices(sell_regions),
+        call.wait_for_image("buy_mesos_active.png", "Click the Buy Mesos tab", None),
+        call.record_prices(buy_regions),
+        call.save_price_row(),
+        call.post_price_row(),
+        call.run_task("MesoMarketCollector_KillMapleStory"),
+        call.run_task("MesoMarketCollector_KillNexonLauncher"),
     ]
 
 
@@ -171,59 +119,59 @@ PROCESSES = ["MapleStory.exe", "nexon_client.exe"]
 
 
 @pytest.mark.parametrize(
-    "step, call",
+    "step, expected",
     [
-        pytest.param(Step(action="launch"), ("launch", "the-launch-task"), id="launch"),
-        pytest.param(Step(action="press_key", key="esc"), ("press_key", "esc"), id="press_key"),
-        pytest.param(Step(action="hotkey", keys=["alt", "f4"]), ("hotkey", ("alt", "f4")), id="hotkey"),
+        pytest.param(Step(action="launch"), call.launch("the-launch-task"), id="launch"),
+        pytest.param(Step(action="press_key", key="esc"), call.press_key("esc"), id="press_key"),
+        pytest.param(Step(action="hotkey", keys=["alt", "f4"]), call.hotkey(["alt", "f4"]), id="hotkey"),
         pytest.param(
-            Step(action="focus_window", window_title="MapleStory"), ("focus_window", "MapleStory"), id="focus_window"
+            Step(action="focus_window", window_title="MapleStory"), call.focus_window("MapleStory"), id="focus_window"
         ),
-        pytest.param(Step(action="run_task", task_name="SomeOtherTask"), ("run_task", "SomeOtherTask"), id="run_task"),
-        pytest.param(Step(action="wait", seconds=25), ("wait", 25), id="wait"),
+        pytest.param(Step(action="run_task", task_name="SomeOtherTask"), call.run_task("SomeOtherTask"), id="run_task"),
+        pytest.param(Step(action="wait", seconds=25), call.wait(25), id="wait"),
         pytest.param(
-            Step(action="wait_for_user", message="do the thing"), ("wait_for_user", "do the thing"), id="wait_for_user"
+            Step(action="wait_for_user", message="do the thing"), call.wait_for_user("do the thing"), id="wait_for_user"
         ),
-        pytest.param(Step(action="save_price_row"), ("save_price_row",), id="save_price_row"),
-        pytest.param(Step(action="post_price_row"), ("post_price_row",), id="post_price_row"),
+        pytest.param(Step(action="save_price_row"), call.save_price_row(), id="save_price_row"),
+        pytest.param(Step(action="post_price_row"), call.post_price_row(), id="post_price_row"),
         pytest.param(
             Step(action="wait_for_process_exit", processes=PROCESSES),
-            ("wait_for_process_exit", tuple(PROCESSES)),
+            call.wait_for_process_exit(PROCESSES),
             id="wait_for_process_exit",
         ),
         pytest.param(
             Step(action="record_leftovers", processes=PROCESSES),
-            ("record_leftovers", tuple(PROCESSES)),
+            call.record_leftovers(PROCESSES),
             id="record_leftovers",
         ),
         pytest.param(
             Step(action="wait_for_image", template="a.png"),
-            ("wait_for_image", "a.png", None, None),
+            call.wait_for_image("a.png", None, None),
             id="wait_for_image",
         ),
         pytest.param(
             Step(action="wait_for_image", template="a.png", message="do the thing", confidence=0.986),
-            ("wait_for_image", "a.png", "do the thing", 0.986),
+            call.wait_for_image("a.png", "do the thing", 0.986),
             id="wait_for_image_with_message_and_confidence",
         ),
         pytest.param(
             Step(action="click_image", template="a.png", confidence=0.95),
-            ("click_image", "a.png", 0.95),
+            call.click_image("a.png", 0.95),
             id="click_image",
         ),
         pytest.param(
             Step(action="click_image_if_present", template="a.png"),
-            ("click_image_if_present", "a.png", None, {}),
+            call.click_image_if_present("a.png", confidence=None),
             id="click_image_if_present",
         ),
         pytest.param(
             Step(action="click_image_if_present", template="a.png", seconds=10),
-            ("click_image_if_present", "a.png", None, {"seconds": 10}),
+            call.click_image_if_present("a.png", confidence=None, seconds=10),
             id="click_image_if_present_with_seconds",
         ),
         pytest.param(
             Step(action="click_until_image", template="a.png", until="b.png"),
-            ("click_until_image", "a.png", "b.png", None, None, {}),
+            call.click_until_image("a.png", "b.png", None, None),
             id="click_until_image",
         ),
         pytest.param(
@@ -236,27 +184,25 @@ PROCESSES = ["MapleStory.exe", "nexon_client.exe"]
                 attempts=5,
                 retry_seconds=10,
             ),
-            ("click_until_image", "a.png", "b.png", "click it by hand", 0.986, {"attempts": 5, "retry_seconds": 10}),
+            call.click_until_image("a.png", "b.png", "click it by hand", 0.986, attempts=5, retry_seconds=10),
             id="click_until_image_with_tuning",
         ),
         pytest.param(
             Step(action="clear_old_snapshots", max_age_days=7),
-            ("clear_old_snapshots", 7, {}),
+            call.clear_old_snapshots(7),
             id="clear_old_snapshots",
         ),
         pytest.param(
             Step(action="clear_old_snapshots", max_age_days=7, failure_max_age_days=90),
-            ("clear_old_snapshots", 7, {"failure_max_age_days": 90}),
+            call.clear_old_snapshots(7, failure_max_age_days=90),
             id="clear_old_snapshots_with_failure_limit",
         ),
     ],
 )
-def test_run_routine_dispatches_each_action(step, call):
-    actions = FakeActions()
-
+def test_run_routine_dispatches_each_action(actions, step, expected):
     run_routine([step], task_name="the-launch-task", actions=actions)
 
-    assert actions.calls == [call]
+    assert actions.mock_calls == [expected]
 
 
 def test_real_routine_tab_clicks_use_a_strict_confidence():
@@ -294,9 +240,7 @@ def test_real_routine_pauses_between_seeing_and_clicking_log_in():
 
 
 @pytest.mark.parametrize("action", ["teleport", "wait_and_click_image"])
-def test_run_routine_rejects_unknown_action(action):
-    actions = FakeActions()
-
+def test_run_routine_rejects_unknown_action(actions, action):
     with pytest.raises(ValueError, match="Unknown action"):
         run_routine([Step(action=action)], task_name="x", actions=actions)
 
