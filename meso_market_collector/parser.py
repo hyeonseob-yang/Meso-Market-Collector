@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
+from statistics import median
 
 from PIL import Image, ImageOps, ImageStat
 
@@ -55,11 +56,6 @@ _MAX_TIER_DEVIATION = 0.10
 
 def find_implausible_prices(row: dict[str, int | None]) -> list[str]:
     """Columns whose value is almost certainly an OCR misread, e.g. 427 read as 42."""
-    def median(values):
-        values = sorted(values)
-        mid = len(values) // 2
-        return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
-
     present = {column: value for column, value in row.items() if isinstance(value, int)}
     if not present:
         return []
