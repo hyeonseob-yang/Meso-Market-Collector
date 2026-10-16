@@ -252,9 +252,6 @@ class ScreenActions:
             flush=True,
         )
 
-    def press_key(self, key: str) -> None:
-        self.hotkey([key])
-
     def hotkey(self, keys: list[str]) -> None:
         for key in keys:
             pyautogui.keyDown(key, _pause=False)

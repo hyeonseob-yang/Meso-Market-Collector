@@ -47,8 +47,6 @@ def test_load_steps_parses_json(tmp_path):
                 {"action": "wait_for_image", "template": "login_button.png", "confidence": 0.986},
                 {"action": "wait", "seconds": 25},
                 {"action": "record_prices", "regions": {"meso_1": "average", "meso_2": "sell100M"}},
-                {"action": "press_key", "key": "esc"},
-                {"action": "hotkey", "keys": ["alt", "f4"]},
                 {"action": "save_price_row"},
                 {"action": "post_price_row"},
                 {"action": "clear_old_snapshots", "max_age_days": 7},
@@ -65,8 +63,6 @@ def test_load_steps_parses_json(tmp_path):
         Step(action="wait_for_image", template="login_button.png", confidence=0.986),
         Step(action="wait", seconds=25),
         Step(action="record_prices", regions={"meso_1": "average", "meso_2": "sell100M"}),
-        Step(action="press_key", key="esc"),
-        Step(action="hotkey", keys=["alt", "f4"]),
         Step(action="save_price_row"),
         Step(action="post_price_row"),
         Step(action="clear_old_snapshots", max_age_days=7),
@@ -122,8 +118,6 @@ PROCESSES = ["MapleStory.exe", "nexon_client.exe"]
     "step, expected",
     [
         pytest.param(Step(action="launch"), call.run_task("the-launch-task"), id="launch"),
-        pytest.param(Step(action="press_key", key="esc"), call.press_key("esc"), id="press_key"),
-        pytest.param(Step(action="hotkey", keys=["alt", "f4"]), call.hotkey(["alt", "f4"]), id="hotkey"),
         pytest.param(
             Step(action="focus_window", window_title="MapleStory"), call.focus_window("MapleStory"), id="focus_window"
         ),
@@ -236,7 +230,7 @@ def test_real_routine_pauses_between_seeing_and_clicking_log_in():
     assert any(s.action == "wait" and s.seconds for s in steps[seen + 1 : clicked])
 
 
-@pytest.mark.parametrize("action", ["teleport", "wait_and_click_image", "wait_for_user"])
+@pytest.mark.parametrize("action", ["teleport", "wait_and_click_image", "wait_for_user", "press_key", "hotkey"])
 def test_run_routine_rejects_unknown_action(actions, action):
     with pytest.raises(ValueError, match="Unknown action"):
         run_routine([Step(action=action)], task_name="x", actions=actions)

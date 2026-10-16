@@ -10,8 +10,6 @@ class Step:
     action: str
     template: str | None = None
     regions: dict[str, str] | None = None
-    key: str | None = None
-    keys: list[str] | None = None
     window_title: str | None = None
     task_name: str | None = None
     message: str | None = None
@@ -56,10 +54,6 @@ def run_routine(steps: list[Step], task_name: str, actions) -> None:
             )
         elif step.action == "record_prices":
             actions.record_prices(step.regions)
-        elif step.action == "press_key":
-            actions.press_key(step.key)
-        elif step.action == "hotkey":
-            actions.hotkey(step.keys)
         elif step.action == "focus_window":
             actions.focus_window(step.window_title)
         elif step.action == "run_task":
