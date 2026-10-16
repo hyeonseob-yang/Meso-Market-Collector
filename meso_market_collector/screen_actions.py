@@ -124,6 +124,14 @@ class ScreenActions:
         )
         return False
 
+    def hotkey(self, keys: list[str]) -> None:
+        for key in keys:
+            pyautogui.keyDown(key, _pause=False)
+        time.sleep(self.hold_seconds)
+        for key in reversed(keys):
+            pyautogui.keyUp(key, _pause=False)
+        time.sleep(pyautogui.PAUSE)
+
     def _ensure_focus(self) -> None:
         """Refocus the game window if something else took focus, and refuse
         to click if that fails rather than click into another window.
@@ -251,14 +259,6 @@ class ScreenActions:
             f"focused {active.title if active else None!r}, screenshot {path.name}",
             flush=True,
         )
-
-    def hotkey(self, keys: list[str]) -> None:
-        for key in keys:
-            pyautogui.keyDown(key, _pause=False)
-        time.sleep(self.hold_seconds)
-        for key in reversed(keys):
-            pyautogui.keyUp(key, _pause=False)
-        time.sleep(pyautogui.PAUSE)
 
     # --- Prices ---
 
