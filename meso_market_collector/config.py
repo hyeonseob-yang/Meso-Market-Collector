@@ -1,4 +1,8 @@
-"""Paths and settings for the collector."""
+"""Configuration loading for the price collector.
+
+Screen regions are machine-specific, so they live in JSON files; find the
+coordinates with tools/find_coords.py.
+"""
 from __future__ import annotations
 
 import json
@@ -47,16 +51,24 @@ class Region:
 
 
 def get_regions_file() -> Path:
+    """regions.local.json if it exists, else the committed regions.json."""
     return LOCAL_REGIONS_FILE if LOCAL_REGIONS_FILE.exists() else REGIONS_FILE
 
 
 def get_template_path(name: str) -> Path:
+    """assets/templates.local/<name> if it exists, else the committed
+    assets/templates/<name> - so a machine overrides only what differs."""
     local = LOCAL_TEMPLATES_DIR / name
     return local if local.exists() else TEMPLATES_DIR / name
 
 
 def load_regions(path: Path | None = None) -> list[Region]:
-    """Each entry is a column - {"left", "width", "height", "tops", optional "names"} - giving one Region per top."""
+    """Load regions from `path` (default: get_regions_file()).
+
+    Each entry is a column, {"left", "width", "height", "tops": [...]},
+    expanded into one Region per top. Rows are named "<key>_1", "<key>_2",
+    ... unless a "names" list (paired with "tops") is given.
+    """
     if path is None:
         path = get_regions_file()
     with open(path, "r", encoding="utf-8") as f:

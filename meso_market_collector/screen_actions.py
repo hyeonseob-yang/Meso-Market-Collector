@@ -1,4 +1,8 @@
-"""The screen, window and process actions the routine runs."""
+"""Real screen/process I/O backing routine.GameActions.
+
+Needs a real display and game; tests swap in fakes (see
+tests/test_screen_actions.py).
+"""
 from __future__ import annotations
 
 import subprocess
@@ -15,7 +19,7 @@ from .storage import FAILURE_SNAPSHOT_PREFIX, append_price_row, clear_old_snapsh
 try:
     import pyautogui
     import pygetwindow as gw
-except Exception as exc:
+except Exception as exc:  # pragma: no cover - environment dependent
     raise RuntimeError(
         "pyautogui could not find a display. Run this from a session that "
         "has GUI/screen access (e.g. the machine actually running the "
@@ -40,7 +44,7 @@ class ScreenActions:
         self.confidence = confidence
         self.templates_dir = templates_dir
         self.hold_seconds = hold_seconds
-        self.notes = notes
+        self.notes = notes  # e.g. "manual"
         self._readings: dict[str, int | None] = {}
         self._last_saved_row: dict = {}
         self._focus_target = None  # set by focus_window
@@ -128,7 +132,9 @@ class ScreenActions:
         return False
 
     def _ensure_focus(self) -> None:
-        """Refocus the game before a click, or refuse to click into another window."""
+        """Refocus the game window if something else took focus, and refuse
+        to click if that fails rather than click into another window.
+        Compared by window handle, since other windows can share the title."""
         if self._focus_target is None or gw.getActiveWindow() == self._focus_target:
             return
         if not self._activate(self._focus_target):
@@ -192,6 +198,9 @@ class ScreenActions:
     def click_image_if_present(
         self, template: str, seconds: float = 10.0, confidence: float | None = None
     ) -> None:
+        """Click `template` if it shows up within `seconds`; otherwise carry
+        on. For a click that's only sometimes needed, e.g. the Sell tab
+        when the market opened on the Buy tab."""
         box = self._poll_for(template, seconds, confidence)
         if box:
             self._click_box(box)
@@ -213,7 +222,10 @@ class ScreenActions:
         attempts: int = 3,
         retry_seconds: float = 20.0,
     ) -> None:
-        """Click `template` until `until` appears, up to `attempts` clicks."""
+        """Click `template`, then wait for `until`, re-clicking every
+        `retry_seconds` (up to `attempts` clicks) while `template` is still
+        showing. After the last click, waits normally, printing `message`
+        so the step can be finished by hand."""
         box = self.wait_for_image(template, confidence=confidence)
         self._record_click(template, 1)
         self._click_box(box)
@@ -270,7 +282,8 @@ class ScreenActions:
             region = regions_by_name[name]
             image = capture_region(region)
             price = parse_price(image)
-            # Every crop is kept: a misread digit still parses.
+            # Saved every time, named with the OCR result: a misread digit
+            # still parses, so the crop is the only way to check it.
             save_snapshot(f"{label}_{price if price is not None else 'unreadable'}", image)
             self._readings[label] = price
 

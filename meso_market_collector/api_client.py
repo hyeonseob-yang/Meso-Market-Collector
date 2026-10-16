@@ -59,12 +59,15 @@ def post_price_row(row: dict, url: str | None = None, timeout: float = 10.0) -> 
         url = get_tracker_api_url()
     body = _post(url, build_price_payload(row), timeout)
 
-    # GraphQL reports a rejected mutation in the body, with HTTP 200.
+    # GraphQL reports a rejected mutation as HTTP 200 with the failure in
+    # the body, which raise_for_status() can't see.
     errors = body.get("errors")
     if errors:
         message = f"Tracker rejected the price row - GraphQL errors: {errors}"
         print(message, file=sys.stderr, flush=True)
         raise ValueError(message)
+    # recordPrice returns the new row's id; an empty or placeholder id
+    # means nothing was recorded.
     price_id = body.get("data", {}).get("recordPrice")
     if not price_id or str(price_id).strip().lower() in _PLACEHOLDER_IDS:
         message = f"Tracker did not confirm the price row was recorded - response: {body!r}"

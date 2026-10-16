@@ -31,18 +31,22 @@ def test_find_implausible_prices_accepts_real_rows(row):
 
 
 def test_find_implausible_prices_catches_dropped_trailing_digit():
+    # Tracker id 52: Buy 100M showed 427, OCR dropped the 7.
     row = _row(419, (42, 427, 427), (418, 418, 418))
 
     assert find_implausible_prices(row) == ["buy100M"]
 
 
 def test_find_implausible_prices_catches_both_sides_at_once():
+    # Tracker id 55: both 100M boxes lost their trailing 7.
     row = _row(419, (42, 427, 427), (41, 417, 417))
 
     assert sorted(find_implausible_prices(row)) == ["buy100M", "sell100M"]
 
 
 def test_find_implausible_prices_catches_wrong_digit_within_a_side():
+    # Three digits, so the digit-count rule can't see it - but 472 is
+    # more than 10% off its side's other tiers.
     row = _row(424, (472, 427, 427), (420, 420, 420))
 
     assert find_implausible_prices(row) == ["buy100M"]
@@ -64,11 +68,13 @@ def test_prepare_image_grayscales_pads_and_upscales_3x():
     prepared = _prepare_image(Image.new("RGB", (65, 20), (120, 130, 140)))
 
     assert prepared.mode == "L"
-    # (65 + 2 * 6) * 3 by (20 + 2 * 6) * 3
+    # 6px of padding on every side, then 3x: (65 + 12) * 3 by (20 + 12) * 3
     assert prepared.size == (231, 96)
 
 
 def test_prepare_image_pads_with_the_background_colour():
+    """Text touching the crop's edge gets clear space around it, in the
+    box's own background shade (so the padding doesn't read as a border)."""
     image = Image.new("L", (65, 20), 200)
     for x in range(20, 40):
         image.putpixel((x, 0), 60)  # dark "text" touching the top edge
@@ -83,7 +89,7 @@ def test_prepare_image_pads_with_the_background_colour():
 def test_parses_plain_digits():
     result = _parse_price_text("377")
     assert result == 377
-    assert isinstance(result, int)
+    assert isinstance(result, int)  # not 377.0 - meso prices are whole numbers
 
 
 def test_strips_surrounding_whitespace_and_newlines():
@@ -108,6 +114,8 @@ def test_returns_none_for_non_numeric_garbage():
 
 
 def test_returns_none_for_mixed_garbage():
+    # OCR noise that isn't cleanly a number shouldn't be guessed at -
+    # better to fall back to the saved snapshot than record a wrong price.
     assert _parse_price_text("37b") is None
 
 
