@@ -59,7 +59,8 @@ class ScreenActions:
                 return None
             time.sleep(self.poll_interval)
 
-    # Processes
+    # --- Processes ---
+
     def run_task(self, task_name: str) -> None:
         # Elevated, via a Scheduled Task: launching without a UAC prompt, and
         # closing the elevated game, both need it.
@@ -87,7 +88,8 @@ class ScreenActions:
         # No match prints an "INFO: ..." line instead of a CSV row.
         return f'"{process.lower()}"' in out.lower()
 
-    # Window focus
+    # --- Window focus ---
+
     def focus_window(self, window_title: str) -> bool:
         # Clicks and screenshots only reach the window in front.
         windows = self._poll_until(lambda: gw.getWindowsWithTitle(window_title), self.timeout)
@@ -133,7 +135,8 @@ class ScreenActions:
                 f"Couldn't bring {self._focus_target.title!r} back into focus before clicking"
             )
 
-    # Finding and clicking things on screen
+    # --- Finding and clicking things on screen ---
+
     def _locate(self, template: str, confidence: float | None = None):
         path = self.templates_dir / template if self.templates_dir else get_template_path(template)
         try:
@@ -260,7 +263,8 @@ class ScreenActions:
             pyautogui.keyUp(key, _pause=False)
         time.sleep(pyautogui.PAUSE)
 
-    # Prices
+    # --- Prices ---
+
     def record_prices(self, regions: dict[str, str]) -> None:
         # Readings accumulate until save_price_row: one row spans both tabs.
         regions_by_name = {r.name: r for r in load_regions()}
@@ -293,7 +297,8 @@ class ScreenActions:
     def clear_old_snapshots(self, max_age_days: float, failure_max_age_days: float | None = None) -> None:
         clear_old_snapshots(max_age_days, failure_max_age_days=failure_max_age_days)
 
-    # Pauses
+    # --- Pauses ---
+
     def wait_for_user(self, message: str) -> None:
         input(f"\n{message}\n(press Enter to continue) ")
 
