@@ -16,9 +16,6 @@ class FakeActions:
     def launch(self, task_name):
         self.calls.append(("launch", task_name))
 
-    def wait_and_click_image(self, template):
-        self.calls.append(("wait_and_click_image", template))
-
     def wait_for_image(self, template, message=None, confidence=None):
         self.calls.append(("wait_for_image", template, message, confidence))
 
@@ -296,11 +293,12 @@ def test_real_routine_pauses_between_seeing_and_clicking_log_in():
     assert any(s.action == "wait" and s.seconds for s in steps[seen + 1 : clicked])
 
 
-def test_run_routine_rejects_unknown_action():
+@pytest.mark.parametrize("action", ["teleport", "wait_and_click_image"])
+def test_run_routine_rejects_unknown_action(action):
     actions = FakeActions()
 
     with pytest.raises(ValueError, match="Unknown action"):
-        run_routine([Step(action="teleport")], task_name="x", actions=actions)
+        run_routine([Step(action=action)], task_name="x", actions=actions)
 
 
 def test_real_routine_keeps_failure_screenshots_longer_than_ordinary_snapshots():

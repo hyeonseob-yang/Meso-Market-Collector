@@ -259,9 +259,6 @@ class ScreenActions:
             flush=True,
         )
 
-    def wait_and_click_image(self, template: str) -> None:
-        self.click_image(template)
-
     def press_key(self, key: str) -> None:
         self.hotkey([key])
 
