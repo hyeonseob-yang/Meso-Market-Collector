@@ -45,7 +45,7 @@ def test_load_steps_parses_json(tmp_path):
                 {"action": "launch"},
                 {"action": "focus_window", "window_title": "MapleStory"},
                 {"action": "wait_for_image", "template": "login_button.png", "confidence": 0.986},
-                {"action": "wait_for_user", "message": "Log in, then press Enter"},
+                {"action": "wait", "seconds": 25},
                 {"action": "record_prices", "regions": {"meso_1": "average", "meso_2": "sell100M"}},
                 {"action": "press_key", "key": "esc"},
                 {"action": "hotkey", "keys": ["alt", "f4"]},
@@ -63,7 +63,7 @@ def test_load_steps_parses_json(tmp_path):
         Step(action="launch"),
         Step(action="focus_window", window_title="MapleStory"),
         Step(action="wait_for_image", template="login_button.png", confidence=0.986),
-        Step(action="wait_for_user", message="Log in, then press Enter"),
+        Step(action="wait", seconds=25),
         Step(action="record_prices", regions={"meso_1": "average", "meso_2": "sell100M"}),
         Step(action="press_key", key="esc"),
         Step(action="hotkey", keys=["alt", "f4"]),
@@ -129,9 +129,6 @@ PROCESSES = ["MapleStory.exe", "nexon_client.exe"]
         ),
         pytest.param(Step(action="run_task", task_name="SomeOtherTask"), call.run_task("SomeOtherTask"), id="run_task"),
         pytest.param(Step(action="wait", seconds=25), call.wait(25), id="wait"),
-        pytest.param(
-            Step(action="wait_for_user", message="do the thing"), call.wait_for_user("do the thing"), id="wait_for_user"
-        ),
         pytest.param(Step(action="save_price_row"), call.save_price_row(), id="save_price_row"),
         pytest.param(Step(action="post_price_row"), call.post_price_row(), id="post_price_row"),
         pytest.param(
@@ -239,7 +236,7 @@ def test_real_routine_pauses_between_seeing_and_clicking_log_in():
     assert any(s.action == "wait" and s.seconds for s in steps[seen + 1 : clicked])
 
 
-@pytest.mark.parametrize("action", ["teleport", "wait_and_click_image"])
+@pytest.mark.parametrize("action", ["teleport", "wait_and_click_image", "wait_for_user"])
 def test_run_routine_rejects_unknown_action(actions, action):
     with pytest.raises(ValueError, match="Unknown action"):
         run_routine([Step(action=action)], task_name="x", actions=actions)

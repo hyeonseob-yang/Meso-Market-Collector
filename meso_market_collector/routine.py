@@ -68,8 +68,6 @@ def run_routine(steps: list[Step], task_name: str, actions) -> None:
             actions.wait_for_process_exit(step.processes)
         elif step.action == "record_leftovers":
             actions.record_leftovers(step.processes)
-        elif step.action == "wait_for_user":
-            actions.wait_for_user(step.message)
         elif step.action == "wait":
             actions.wait(step.seconds)
         elif step.action == "save_price_row":

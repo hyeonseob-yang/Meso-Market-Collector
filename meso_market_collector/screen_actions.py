@@ -299,9 +299,6 @@ class ScreenActions:
 
     # --- Pauses ---
 
-    def wait_for_user(self, message: str) -> None:
-        input(f"\n{message}\n(press Enter to continue) ")
-
     def wait(self, seconds: float) -> None:
         # For something that's visible before it's usable.
         time.sleep(seconds)
