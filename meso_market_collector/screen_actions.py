@@ -80,13 +80,13 @@ class ScreenActions:
         path = save_snapshot(f"{FAILURE_SNAPSHOT_PREFIX}leftover", pyautogui.screenshot())
         print(f"Still running from before this run: {', '.join(running)} - screenshot {path.name}", flush=True)
 
-    def _is_running(self, image_name: str) -> bool:
+    def _is_running(self, process: str) -> bool:
         out = subprocess.run(
-            ["tasklist", "/FO", "CSV", "/NH", "/FI", f"IMAGENAME eq {image_name}"],
+            ["tasklist", "/FO", "CSV", "/NH", "/FI", f"IMAGENAME eq {process}"],
             capture_output=True, text=True, check=True,
         ).stdout
         # No match prints an "INFO: ..." line instead of a CSV row.
-        return f'"{image_name.lower()}"' in out.lower()
+        return f'"{process.lower()}"' in out.lower()
 
     # Window focus
 
