@@ -132,6 +132,17 @@ class ScreenActions:
             pyautogui.keyUp(key, _pause=False)
         time.sleep(pyautogui.PAUSE)
 
+    def _ensure_focus(self) -> None:
+        """Refocus the game window if something else took focus, and refuse
+        to click if that fails rather than click into another window.
+        Compared by window handle, since other windows can share the title."""
+        if self._focus_target is None or gw.getActiveWindow() == self._focus_target:
+            return
+        if not self._activate(self._focus_target):
+            raise RuntimeError(
+                f"Couldn't bring {self._focus_target.title!r} back into focus before clicking"
+            )
+
     # --- Finding and clicking things on screen ---
 
     def _locate(self, template: str, confidence: float | None = None):
@@ -202,17 +213,6 @@ class ScreenActions:
         pyautogui.mouseDown(_pause=False)
         time.sleep(self.hold_seconds)
         pyautogui.mouseUp()
-
-    def _ensure_focus(self) -> None:
-        """Refocus the game window if something else took focus, and refuse
-        to click if that fails rather than click into another window.
-        Compared by window handle, since other windows can share the title."""
-        if self._focus_target is None or gw.getActiveWindow() == self._focus_target:
-            return
-        if not self._activate(self._focus_target):
-            raise RuntimeError(
-                f"Couldn't bring {self._focus_target.title!r} back into focus before clicking"
-            )
 
     def click_until_image(
         self,
