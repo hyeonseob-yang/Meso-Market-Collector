@@ -34,7 +34,7 @@ def load_steps(path: Path) -> list[Step]:
 def run_routine(steps: list[Step], task_name: str, actions) -> None:
     for step in steps:
         if step.action == "launch":
-            actions.launch(task_name)
+            actions.run_task(task_name)
         elif step.action == "wait_for_image":
             actions.wait_for_image(step.template, step.message, step.confidence)
         elif step.action == "wait_for_stable_image":

@@ -61,16 +61,10 @@ class ScreenActions:
 
     # Processes
 
-    def _run_scheduled_task(self, task_name: str) -> None:
-        subprocess.run(["schtasks", "/run", "/tn", task_name], check=True)
-
-    def launch(self, task_name: str) -> None:
-        # Via a Scheduled Task, to avoid a UAC prompt.
-        self._run_scheduled_task(task_name)
-
     def run_task(self, task_name: str) -> None:
-        # Closing the elevated game needs an elevated taskkill.
-        self._run_scheduled_task(task_name)
+        # Elevated, via a Scheduled Task: launching without a UAC prompt, and
+        # closing the elevated game, both need it.
+        subprocess.run(["schtasks", "/run", "/tn", task_name], check=True)
 
     def wait_for_process_exit(self, processes: list[str]) -> None:
         # schtasks /run returns when a task starts, not when it finishes.

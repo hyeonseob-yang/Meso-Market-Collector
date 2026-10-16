@@ -101,7 +101,7 @@ def test_run_routine_dispatches_each_step_in_order(actions):
     run_routine(steps, task_name="MesoMarketCollector_MapleStoryViaLauncher", actions=actions)
 
     assert actions.mock_calls == [
-        call.launch("MesoMarketCollector_MapleStoryViaLauncher"),
+        call.run_task("MesoMarketCollector_MapleStoryViaLauncher"),
         call.focus_window("MapleStory"),
         call.wait_for_image("login_button.png", None, None),
         call.wait_for_image("sell_mesos_active.png", "Log in and navigate to the Meso Market Sell tab", None),
@@ -121,7 +121,7 @@ PROCESSES = ["MapleStory.exe", "nexon_client.exe"]
 @pytest.mark.parametrize(
     "step, expected",
     [
-        pytest.param(Step(action="launch"), call.launch("the-launch-task"), id="launch"),
+        pytest.param(Step(action="launch"), call.run_task("the-launch-task"), id="launch"),
         pytest.param(Step(action="press_key", key="esc"), call.press_key("esc"), id="press_key"),
         pytest.param(Step(action="hotkey", keys=["alt", "f4"]), call.hotkey(["alt", "f4"]), id="hotkey"),
         pytest.param(
