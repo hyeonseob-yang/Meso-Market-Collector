@@ -1,5 +1,6 @@
 """ScreenActions with pyautogui, pygetwindow and time faked."""
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -33,23 +34,6 @@ class FakeWindow:
         self.activated += 1
 
 
-def _fake_gw(windows_by_poll, active=None):
-    """Each poll returns the next entry of `windows_by_poll`, then repeats the last."""
-    polls = iter(windows_by_poll)
-    last = []
-
-    def get_windows_with_title(title):
-        nonlocal last
-        last = next(polls, last)
-        return last
-
-    return SimpleNamespace(
-        getWindowsWithTitle=get_windows_with_title,
-        getActiveWindow=lambda: active,
-        PyGetWindowException=Exception,
-    )
-
-
 @pytest.fixture
 def clock(monkeypatch):
     fake = FakeClock()
@@ -71,10 +55,18 @@ def screenshots(monkeypatch, tmp_path):
     return saved
 
 
+def _fake_gw(monkeypatch, active=None):
+    gw = MagicMock(PyGetWindowException=Exception)
+    gw.getActiveWindow.return_value = active
+    monkeypatch.setattr(screen_actions, "gw", gw)
+    return gw
+
+
 def test_focus_window_waits_for_window_to_appear(monkeypatch, clock):
     window = FakeWindow()
+    gw = _fake_gw(monkeypatch, active=window)
     # Not there for the first two polls (game still loading), then appears.
-    monkeypatch.setattr(screen_actions, "gw", _fake_gw([[], [], [window]], active=window))
+    gw.getWindowsWithTitle.side_effect = [[], [], [window]]
 
     screen_actions.ScreenActions(poll_interval=0.5, timeout=10).focus_window("MapleStory")
 
@@ -83,7 +75,7 @@ def test_focus_window_waits_for_window_to_appear(monkeypatch, clock):
 
 
 def test_focus_window_times_out_if_window_never_appears(monkeypatch, clock, screenshots):
-    monkeypatch.setattr(screen_actions, "gw", _fake_gw([[]]))
+    _fake_gw(monkeypatch).getWindowsWithTitle.return_value = []
 
     with pytest.raises(TimeoutError, match="MapleStory"):
         screen_actions.ScreenActions(poll_interval=0.5, timeout=3).focus_window("MapleStory")
