@@ -60,7 +60,6 @@ class ScreenActions:
             time.sleep(self.poll_interval)
 
     # Processes
-
     def run_task(self, task_name: str) -> None:
         # Elevated, via a Scheduled Task: launching without a UAC prompt, and
         # closing the elevated game, both need it.
@@ -89,7 +88,6 @@ class ScreenActions:
         return f'"{process.lower()}"' in out.lower()
 
     # Window focus
-
     def focus_window(self, window_title: str) -> bool:
         # Clicks and screenshots only reach the window in front.
         windows = self._poll_until(lambda: gw.getWindowsWithTitle(window_title), self.timeout)
@@ -136,7 +134,6 @@ class ScreenActions:
             )
 
     # Finding and clicking things on screen
-
     def _locate(self, template: str, confidence: float | None = None):
         path = self.templates_dir / template if self.templates_dir else get_template_path(template)
         try:
@@ -264,7 +261,6 @@ class ScreenActions:
         time.sleep(pyautogui.PAUSE)
 
     # Prices
-
     def record_prices(self, regions: dict[str, str]) -> None:
         # Readings accumulate until save_price_row: one row spans both tabs.
         regions_by_name = {r.name: r for r in load_regions()}
@@ -298,7 +294,6 @@ class ScreenActions:
         clear_old_snapshots(max_age_days, failure_max_age_days=failure_max_age_days)
 
     # Pauses
-
     def wait_for_user(self, message: str) -> None:
         input(f"\n{message}\n(press Enter to continue) ")
 
