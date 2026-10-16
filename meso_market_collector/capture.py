@@ -1,5 +1,4 @@
 """Screen capture via PyAutoGUI."""
-from __future__ import annotations
 
 from PIL import Image
 

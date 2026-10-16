@@ -1,5 +1,4 @@
 """Append-only CSV storage for collected price points, plus raw snapshots."""
-from __future__ import annotations
 
 import csv
 import re

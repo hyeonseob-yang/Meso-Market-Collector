@@ -1,5 +1,4 @@
 """Reads prices from captured screen regions with OCR."""
-from __future__ import annotations
 
 import shutil
 from pathlib import Path

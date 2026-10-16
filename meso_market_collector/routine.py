@@ -1,5 +1,4 @@
 """The collection routine as data, run against ScreenActions (or a test fake)."""
-from __future__ import annotations
 
 import json
 from dataclasses import dataclass

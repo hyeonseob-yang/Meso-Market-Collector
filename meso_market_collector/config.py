@@ -3,7 +3,6 @@
 Screen regions are machine-specific, so they live in JSON files; find the
 coordinates with tools/find_coords.py.
 """
-from __future__ import annotations
 
 import json
 import os

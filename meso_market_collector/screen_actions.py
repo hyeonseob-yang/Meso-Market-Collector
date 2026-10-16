@@ -3,7 +3,6 @@
 Needs a real display and game; tests swap in fakes (see
 tests/test_screen_actions.py).
 """
-from __future__ import annotations
 
 import subprocess
 import time

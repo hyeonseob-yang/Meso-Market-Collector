@@ -1,5 +1,4 @@
 """Posts collected price rows to Meso-Market-Tracker's GraphQL API."""
-from __future__ import annotations
 
 import sys
 

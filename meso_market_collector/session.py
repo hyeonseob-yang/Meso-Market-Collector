@@ -5,7 +5,6 @@
 The task name refers to the Scheduled Task that launches the game elevated,
 without a UAC prompt.
 """
-from __future__ import annotations
 
 import argparse
 import ctypes
