@@ -1,5 +1,6 @@
 import csv
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -190,6 +191,24 @@ def test_unposted_rows_round_trip_with_their_collection_time(tmp_path):
 
 def test_no_unposted_rows_file_means_nothing_queued(tmp_path):
     assert load_unposted_rows(path=tmp_path / "unposted.json") == []
+
+
+def test_an_interrupted_save_leaves_the_previous_queue_intact(tmp_path, monkeypatch):
+    path = tmp_path / "unposted.json"
+    first = {"datetime": COLLECTED_AT, "average": 377}
+    save_unposted_rows([first], path=path)
+
+    def interrupted_write(self, data, encoding=None):
+        with open(self, "w", encoding=encoding) as f:
+            f.write(data[: len(data) // 2])
+        raise OSError("power lost mid-write")
+
+    monkeypatch.setattr(Path, "write_text", interrupted_write)
+    with pytest.raises(OSError):
+        save_unposted_rows([first, {"datetime": COLLECTED_AT, "average": 378}], path=path)
+    monkeypatch.undo()
+
+    assert load_unposted_rows(path=path) == [first]
 
 
 def test_saving_no_unposted_rows_removes_the_file(tmp_path):

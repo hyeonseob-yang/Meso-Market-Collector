@@ -46,10 +46,14 @@ def save_unposted_rows(rows: list[dict], path: Path = UNPOSTED_PATH) -> None:
         path.unlink(missing_ok=True)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
+    # Written beside the queue and swapped in, so an interrupted write (e.g.
+    # power loss) leaves the previous queue rather than an unreadable file.
+    temp = path.with_suffix(".tmp")
+    temp.write_text(
         json.dumps([{**row, "datetime": utc_timestamp(row.get("datetime"))} for row in rows], indent=1),
         encoding="utf-8",
     )
+    temp.replace(path)
 
 
 def load_unposted_rows(path: Path = UNPOSTED_PATH) -> list[dict]:
