@@ -50,7 +50,9 @@ def screenshots(monkeypatch, tmp_path):
         saved.append((item, image))
         return tmp_path / f"{item}.png"
 
-    monkeypatch.setattr(screen_actions, "save_snapshot", save_snapshot)
+    monkeypatch.setattr(
+        screen_actions, "save_snapshot", create_autospec(screen_actions.save_snapshot, side_effect=save_snapshot)
+    )
     monkeypatch.setattr(screen_actions, "pyautogui", SimpleNamespace(screenshot=lambda: "the screen"))
     return saved
 
@@ -341,7 +343,11 @@ def _without_time(row):
 @pytest.fixture
 def saved_rows(monkeypatch):
     saved = []
-    monkeypatch.setattr(screen_actions, "append_price_row", lambda row: saved.append(dict(row)))
+    monkeypatch.setattr(
+        screen_actions,
+        "append_price_row",
+        create_autospec(screen_actions.append_price_row, side_effect=lambda row: saved.append(dict(row))),
+    )
     return saved
 
 

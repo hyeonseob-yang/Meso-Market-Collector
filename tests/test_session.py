@@ -1,5 +1,6 @@
 """session.main's command-line handling, with the routine itself faked."""
 import sys
+from unittest.mock import create_autospec
 
 import pytest
 
@@ -10,31 +11,26 @@ except RuntimeError:  # pyautogui can't import without a display
 
 
 @pytest.fixture
-def created(monkeypatch):
-    """The keyword arguments each ScreenActions was created with."""
-    made = []
-
-    def fake_screen_actions(**kwargs):
-        made.append(kwargs)
-        return object()
-
-    monkeypatch.setattr(session, "ScreenActions", fake_screen_actions)
-    monkeypatch.setattr(session, "load_steps", lambda path: [])
-    monkeypatch.setattr(session, "run_routine", lambda steps, task_name, actions: None)
-    return made
+def screen_actions_class(monkeypatch):
+    """A mock of the ScreenActions class, recording how main() creates it."""
+    fake = create_autospec(session.ScreenActions)
+    monkeypatch.setattr(session, "ScreenActions", fake)
+    monkeypatch.setattr(session, "load_steps", create_autospec(session.load_steps, return_value=[]))
+    monkeypatch.setattr(session, "run_routine", create_autospec(session.run_routine))
+    return fake
 
 
-def test_notes_option_is_passed_to_the_run(monkeypatch, created):
+def test_notes_option_is_passed_to_the_run(monkeypatch, screen_actions_class):
     monkeypatch.setattr(sys, "argv", ["session", "--task-name", "Launch", "--notes", "manual"])
 
     session.main()
 
-    assert created == [{"notes": "manual"}]
+    screen_actions_class.assert_called_once_with(notes="manual")
 
 
-def test_notes_default_to_blank(monkeypatch, created):
+def test_notes_default_to_blank(monkeypatch, screen_actions_class):
     monkeypatch.setattr(sys, "argv", ["session", "--task-name", "Launch"])
 
     session.main()
 
-    assert created == [{"notes": ""}]
+    screen_actions_class.assert_called_once_with(notes="")
