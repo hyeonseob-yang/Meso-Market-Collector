@@ -83,7 +83,13 @@ def test_focus_window_times_out_if_window_never_appears(monkeypatch, clock, scre
         screen_actions.ScreenActions(poll_interval=0.5, timeout=3).focus_window("MapleStory")
 
     assert clock.now >= 3
-    assert screenshots == [("timeout_MapleStory", "the screen")]
+    assert screenshots == []  # run_routine takes the failure screenshot
+
+
+def test_record_failure_saves_a_failure_screenshot(screenshots):
+    screen_actions.ScreenActions().record_failure("wait_for_image_login_button")
+
+    assert screenshots == [("timeout_wait_for_image_login_button", "the screen")]
 
 
 def _running(monkeypatch, *names):

@@ -187,11 +187,11 @@ recorded, with `Possible OCR misread: …` in `notes`.
 
 ## Troubleshooting
 
-- **A run failed.** The error is at the end of `data/session.log`. If a
-  screen check timed out, `data/snapshots/timeout_<template>_<timestamp>.png`
-  shows the screen at that moment. The game stays open until the next run
-  closes it; that run first logs what was still open and saves
-  `timeout_leftover_<timestamp>.png`.
+- **A run failed.** The error is at the end of `data/session.log`, and
+  `data/snapshots/timeout_<step>_<timestamp>.png` shows the screen when that
+  step failed (e.g. `timeout_wait_for_image_login_button_…png`). The game
+  and launcher are still closed afterwards. If the next run finds them open
+  anyway, it logs what was left and saves `timeout_leftover_<timestamp>.png`.
 - **A screen check keeps timing out.** The template image no longer matches
   (display change or game update): recapture it into
   `assets/templates.local/`.

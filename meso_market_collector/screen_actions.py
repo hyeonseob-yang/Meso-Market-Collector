@@ -59,6 +59,10 @@ class ScreenActions:
                 return None
             time.sleep(self.poll_interval)
 
+    def record_failure(self, label: str) -> None:
+        path = save_snapshot(f"{FAILURE_SNAPSHOT_PREFIX}{label}", pyautogui.screenshot())
+        print(f"Saved a screenshot of the failure to {path}", flush=True)
+
     # --- Processes ---
 
     def run_task(self, task_name: str) -> None:
@@ -94,7 +98,6 @@ class ScreenActions:
         # Clicks and screenshots only reach the window in front.
         windows = self._poll_until(lambda: gw.getWindowsWithTitle(window_title), self.timeout)
         if not windows:
-            self._save_timeout_screenshot(window_title)
             raise TimeoutError(f"Timed out waiting for a window with title containing {window_title!r}")
         window = windows[0]
         self._focus_target = window  # for _ensure_focus
@@ -165,15 +168,10 @@ class ScreenActions:
         box = self._poll_for(template, self.timeout, confidence)
         if box:
             return box
-        self._save_timeout_screenshot(template)
         raise TimeoutError(f"Timed out waiting for {template!r} to appear")
 
     def _poll_for(self, template: str, seconds: float, confidence: float | None = None):
         return self._poll_until(lambda: self._locate(template, confidence), seconds)
-
-    def _save_timeout_screenshot(self, template: str) -> None:
-        path = save_snapshot(f"{FAILURE_SNAPSHOT_PREFIX}{Path(template).stem}", pyautogui.screenshot())
-        print(f"Saved a screenshot of the timeout to {path}", flush=True)
 
     def wait_for_stable_image(self, template: str):
         """Wait until the template has been found continuously for `stable_seconds`, so it's safe to click."""
@@ -190,7 +188,6 @@ class ScreenActions:
             else:
                 stable_since = None
             time.sleep(self.poll_interval)
-        self._save_timeout_screenshot(template)
         raise TimeoutError(f"Timed out waiting for {template!r} to stabilize")
 
     def click_image(self, template: str, confidence: float | None = None) -> None:

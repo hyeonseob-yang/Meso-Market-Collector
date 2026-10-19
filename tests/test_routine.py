@@ -241,7 +241,31 @@ def test_a_failed_step_skips_the_rest_but_still_runs_always_steps(actions):
     with pytest.raises(TimeoutError, match="button never appeared"):
         run_routine(steps, task_name="x", actions=actions)
 
-    assert actions.mock_calls == [call.click_image("a.png", None), call.run_task("Kill")]
+    assert actions.mock_calls == [
+        call.click_image("a.png", None),
+        call.record_failure("click_image_a"),
+        call.run_task("Kill"),
+    ]
+
+
+def test_a_failed_step_without_a_template_is_screenshotted_under_its_action(actions):
+    actions.post_price_row.side_effect = ValueError("Tracker did not confirm")
+
+    with pytest.raises(ValueError):
+        run_routine([Step(action="post_price_row")], task_name="x", actions=actions)
+
+    actions.record_failure.assert_called_once_with("post_price_row")
+
+
+def test_a_failed_screenshot_does_not_hide_the_failure_or_skip_cleanup(actions):
+    actions.click_image.side_effect = TimeoutError("button never appeared")
+    actions.record_failure.side_effect = OSError("screen grab failed")
+    steps = [Step(action="click_image", template="a.png"), Step(action="run_task", task_name="Kill", always=True)]
+
+    with pytest.raises(TimeoutError, match="button never appeared"):
+        run_routine(steps, task_name="x", actions=actions)
+
+    actions.run_task.assert_called_once_with("Kill")
 
 
 def test_always_steps_run_in_order_when_nothing_fails(actions):
@@ -265,6 +289,7 @@ def test_a_failing_always_step_does_not_stop_the_others_or_hide_the_first_error(
         run_routine(steps, task_name="x", actions=actions)
 
     assert actions.run_task.mock_calls == [call("KillGame"), call("KillLauncher")]
+    actions.record_failure.assert_called_once_with("click_image_a")
 
 
 def test_real_routine_closes_the_game_and_launcher_even_after_a_failure():

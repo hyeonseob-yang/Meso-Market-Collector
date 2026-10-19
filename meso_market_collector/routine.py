@@ -41,12 +41,22 @@ def run_routine(steps: list[Step], task_name: str, actions) -> None:
         except Exception as exc:
             if failure is None:
                 failure = exc
+                _record_failure(step, actions)
             else:
                 # The first failure is the one worth raising; this one is only reported.
                 print(f"WARNING: {step.action} also failed during cleanup: {exc!r}", flush=True)
 
     if failure:
         raise failure
+
+
+def _record_failure(step: Step, actions) -> None:
+    # Taken before the `always` steps close the game, so it shows what went wrong.
+    label = f"{step.action}_{Path(step.template).stem}" if step.template else step.action
+    try:
+        actions.record_failure(label)
+    except Exception as exc:
+        print(f"WARNING: couldn't save a screenshot of the failure: {exc!r}", flush=True)
 
 
 def _run_step(step: Step, task_name: str, actions) -> None:
