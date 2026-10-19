@@ -294,12 +294,6 @@ class ScreenActions:
         self._readings = {}
 
     def post_price_row(self) -> None:
-        """Post rows queued by earlier runs, oldest first, then this run's row.
-
-        A row Tracker can't take right now stays queued for the next run,
-        with everything after it. A row Tracker rejects is dropped, since
-        retrying won't change the answer; it's still in the CSV.
-        """
         rows = [*load_unposted_rows(), self._last_saved_row]
         for i, row in enumerate(rows):
             try:
@@ -309,7 +303,7 @@ class ScreenActions:
                 print(f"WARNING: {exc} - {len(rows) - i} row(s) queued for the next run", flush=True)
                 return
             except Exception:
-                save_unposted_rows(rows[i + 1:])
+                save_unposted_rows(rows[i + 1:])  # drops the rejected row; it's still in the CSV
                 raise
         save_unposted_rows([])
 
