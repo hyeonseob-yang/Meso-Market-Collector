@@ -230,6 +230,50 @@ def test_real_routine_pauses_between_seeing_and_clicking_log_in():
     assert any(s.action == "wait" and s.seconds for s in steps[seen + 1 : clicked])
 
 
+def test_a_failed_step_skips_the_rest_but_still_runs_always_steps(actions):
+    actions.click_image.side_effect = TimeoutError("button never appeared")
+    steps = [
+        Step(action="click_image", template="a.png"),
+        Step(action="save_price_row"),
+        Step(action="run_task", task_name="Kill", always=True),
+    ]
+
+    with pytest.raises(TimeoutError, match="button never appeared"):
+        run_routine(steps, task_name="x", actions=actions)
+
+    assert actions.mock_calls == [call.click_image("a.png", None), call.run_task("Kill")]
+
+
+def test_always_steps_run_in_order_when_nothing_fails(actions):
+    steps = [Step(action="save_price_row"), Step(action="run_task", task_name="Kill", always=True)]
+
+    run_routine(steps, task_name="x", actions=actions)
+
+    assert actions.mock_calls == [call.save_price_row(), call.run_task("Kill")]
+
+
+def test_a_failing_always_step_does_not_stop_the_others_or_hide_the_first_error(actions):
+    actions.click_image.side_effect = TimeoutError("button never appeared")
+    actions.run_task.side_effect = [RuntimeError("taskkill failed"), None]
+    steps = [
+        Step(action="click_image", template="a.png"),
+        Step(action="run_task", task_name="KillGame", always=True),
+        Step(action="run_task", task_name="KillLauncher", always=True),
+    ]
+
+    with pytest.raises(TimeoutError, match="button never appeared"):
+        run_routine(steps, task_name="x", actions=actions)
+
+    assert actions.run_task.mock_calls == [call("KillGame"), call("KillLauncher")]
+
+
+def test_real_routine_closes_the_game_and_launcher_even_after_a_failure():
+    steps = _real_steps()
+    closing = [s.task_name for s in steps[-3:] if s.action == "run_task" and s.always]
+
+    assert closing == ["MesoMarketCollector_KillMapleStory", "MesoMarketCollector_KillNexonLauncher"]
+
+
 @pytest.mark.parametrize("action", ["teleport", "wait_and_click_image", "wait_for_user", "press_key", "hotkey"])
 def test_run_routine_rejects_unknown_action(actions, action):
     with pytest.raises(ValueError, match="Unknown action"):

@@ -21,6 +21,7 @@ class Step:
     attempts: int | None = None
     retry_seconds: float | None = None
     seconds: float | None = None
+    always: bool = False
 
 
 def load_steps(path: Path) -> list[Step]:
@@ -30,48 +31,66 @@ def load_steps(path: Path) -> list[Step]:
 
 
 def run_routine(steps: list[Step], task_name: str, actions) -> None:
+    """After a step fails, only `always` steps (e.g. closing the game) still run; then the failure is raised."""
+    failure = None
     for step in steps:
-        if step.action == "launch":
-            actions.run_task(task_name)
-        elif step.action == "wait_for_image":
-            actions.wait_for_image(step.template, step.message, step.confidence)
-        elif step.action == "wait_for_stable_image":
-            actions.wait_for_stable_image(step.template)
-        elif step.action == "click_image":
-            actions.click_image(step.template, step.confidence)
-        elif step.action == "click_image_if_present":
-            timing = {} if step.seconds is None else {"seconds": step.seconds}
-            actions.click_image_if_present(step.template, confidence=step.confidence, **timing)
-        elif step.action == "click_until_image":
-            # Only pass what the step sets, so the implementation's defaults apply.
-            tuning = {
-                name: value
-                for name, value in (("attempts", step.attempts), ("retry_seconds", step.retry_seconds))
-                if value is not None
-            }
-            actions.click_until_image(
-                step.template, step.until, step.message, step.confidence, **tuning
-            )
-        elif step.action == "record_prices":
-            actions.record_prices(step.regions)
-        elif step.action == "focus_window":
-            actions.focus_window(step.window_title)
-        elif step.action == "run_task":
-            actions.run_task(step.task_name)
-        elif step.action == "wait_for_process_exit":
-            actions.wait_for_process_exit(step.processes)
-        elif step.action == "record_leftovers":
-            actions.record_leftovers(step.processes)
-        elif step.action == "wait":
-            actions.wait(step.seconds)
-        elif step.action == "save_price_row":
-            actions.save_price_row()
-        elif step.action == "post_price_row":
-            actions.post_price_row()
-        elif step.action == "clear_old_snapshots":
-            limits = (
-                {} if step.failure_max_age_days is None else {"failure_max_age_days": step.failure_max_age_days}
-            )
-            actions.clear_old_snapshots(step.max_age_days, **limits)
-        else:
-            raise ValueError(f"Unknown action: {step.action!r}")
+        if failure and not step.always:
+            continue
+        try:
+            _run_step(step, task_name, actions)
+        except Exception as exc:
+            if failure is None:
+                failure = exc
+            else:
+                # The first failure is the one worth raising; this one is only reported.
+                print(f"WARNING: {step.action} also failed during cleanup: {exc!r}", flush=True)
+
+    if failure:
+        raise failure
+
+
+def _run_step(step: Step, task_name: str, actions) -> None:
+    if step.action == "launch":
+        actions.run_task(task_name)
+    elif step.action == "wait_for_image":
+        actions.wait_for_image(step.template, step.message, step.confidence)
+    elif step.action == "wait_for_stable_image":
+        actions.wait_for_stable_image(step.template)
+    elif step.action == "click_image":
+        actions.click_image(step.template, step.confidence)
+    elif step.action == "click_image_if_present":
+        timing = {} if step.seconds is None else {"seconds": step.seconds}
+        actions.click_image_if_present(step.template, confidence=step.confidence, **timing)
+    elif step.action == "click_until_image":
+        # Only pass what the step sets, so the implementation's defaults apply.
+        tuning = {
+            name: value
+            for name, value in (("attempts", step.attempts), ("retry_seconds", step.retry_seconds))
+            if value is not None
+        }
+        actions.click_until_image(
+            step.template, step.until, step.message, step.confidence, **tuning
+        )
+    elif step.action == "record_prices":
+        actions.record_prices(step.regions)
+    elif step.action == "focus_window":
+        actions.focus_window(step.window_title)
+    elif step.action == "run_task":
+        actions.run_task(step.task_name)
+    elif step.action == "wait_for_process_exit":
+        actions.wait_for_process_exit(step.processes)
+    elif step.action == "record_leftovers":
+        actions.record_leftovers(step.processes)
+    elif step.action == "wait":
+        actions.wait(step.seconds)
+    elif step.action == "save_price_row":
+        actions.save_price_row()
+    elif step.action == "post_price_row":
+        actions.post_price_row()
+    elif step.action == "clear_old_snapshots":
+        limits = (
+            {} if step.failure_max_age_days is None else {"failure_max_age_days": step.failure_max_age_days}
+        )
+        actions.clear_old_snapshots(step.max_age_days, **limits)
+    else:
+        raise ValueError(f"Unknown action: {step.action!r}")

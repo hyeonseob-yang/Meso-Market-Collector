@@ -19,7 +19,7 @@
   {"action": "record_prices", "regions": {"meso_100m": "buy100M", "meso_1b": "buy1B", "meso_10b": "buy10B"}},
   {"action": "save_price_row"},
   {"action": "post_price_row"},
-  {"action": "clear_old_snapshots", "max_age_days": 7, "failure_max_age_days": 90},
-  {"action": "run_task", "task_name": "MesoMarketCollector_KillMapleStory"},
-  {"action": "run_task", "task_name": "MesoMarketCollector_KillNexonLauncher"}
+  {"action": "clear_old_snapshots", "max_age_days": 7, "failure_max_age_days": 90, "always": true},
+  {"action": "run_task", "task_name": "MesoMarketCollector_KillMapleStory", "always": true},
+  {"action": "run_task", "task_name": "MesoMarketCollector_KillNexonLauncher", "always": true}
 ]
