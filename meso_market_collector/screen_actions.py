@@ -294,7 +294,7 @@ class ScreenActions:
         self._readings = {}
 
     def post_price_row(self) -> None:
-        """Also posts the backlog of rows earlier runs couldn't, oldest first."""
+        """Post this run's row, after first posting any queued rows from earlier runs that failed to post."""
         rows = [*load_unposted_rows(), self._last_saved_row]
         for i, row in enumerate(rows):
             try:
