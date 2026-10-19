@@ -9,11 +9,19 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .api_client import TrackerUnavailable
 from .api_client import post_price_row as post_price_row_api
 from .capture import capture_region
 from .config import get_template_path, load_regions
 from .parser import find_implausible_prices, parse_price
-from .storage import FAILURE_SNAPSHOT_PREFIX, append_price_row, clear_old_snapshots, save_snapshot
+from .storage import (
+    FAILURE_SNAPSHOT_PREFIX,
+    append_price_row,
+    clear_old_snapshots,
+    load_unposted_rows,
+    save_snapshot,
+    save_unposted_rows,
+)
 
 try:
     import pyautogui
@@ -286,7 +294,24 @@ class ScreenActions:
         self._readings = {}
 
     def post_price_row(self) -> None:
-        post_price_row_api(self._last_saved_row)
+        """Post rows queued by earlier runs, oldest first, then this run's row.
+
+        A row Tracker can't take right now stays queued for the next run,
+        with everything after it. A row Tracker rejects is dropped, since
+        retrying won't change the answer; it's still in the CSV.
+        """
+        rows = [*load_unposted_rows(), self._last_saved_row]
+        for i, row in enumerate(rows):
+            try:
+                post_price_row_api(row)
+            except TrackerUnavailable as exc:
+                save_unposted_rows(rows[i:])
+                print(f"WARNING: {exc} - {len(rows) - i} row(s) queued for the next run", flush=True)
+                return
+            except Exception:
+                save_unposted_rows(rows[i + 1:])
+                raise
+        save_unposted_rows([])
 
     def clear_old_snapshots(self, max_age_days: float, failure_max_age_days: float | None = None) -> None:
         clear_old_snapshots(max_age_days, failure_max_age_days=failure_max_age_days)

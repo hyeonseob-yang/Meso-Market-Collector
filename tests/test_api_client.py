@@ -4,7 +4,12 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from meso_market_collector.api_client import RECORD_PRICE_MUTATION, build_price_payload, post_price_row
+from meso_market_collector.api_client import (
+    RECORD_PRICE_MUTATION,
+    TrackerUnavailable,
+    build_price_payload,
+    post_price_row,
+)
 
 PRICES = {
     "average": 310,
@@ -203,7 +208,7 @@ def test_post_price_row_raises_when_recordPrice_id_is_empty(mock_post):
     # still shouldn't be treated as a successful write.
     mock_post.return_value = _fake_response({"data": {"recordPrice": ""}})
 
-    with pytest.raises(ValueError, match="did not confirm"):
+    with pytest.raises(TrackerUnavailable, match="did not confirm"):
         post_price_row(COMPLETE_ROW, url="https://tracker.example/graphql")
 
 
@@ -211,7 +216,7 @@ def test_post_price_row_raises_when_recordPrice_id_is_empty(mock_post):
 def test_post_price_row_raises_when_data_missing_entirely(mock_post):
     mock_post.return_value = _fake_response({})
 
-    with pytest.raises(ValueError, match="did not confirm"):
+    with pytest.raises(TrackerUnavailable, match="did not confirm"):
         post_price_row(COMPLETE_ROW, url="https://tracker.example/graphql")
 
 
@@ -223,16 +228,34 @@ def test_post_price_row_raises_on_placeholder_id(mock_post, placeholder):
     # surrounding whitespace too.
     mock_post.return_value = _fake_response({"data": {"recordPrice": placeholder}})
 
-    with pytest.raises(ValueError, match="did not confirm"):
+    with pytest.raises(TrackerUnavailable, match="did not confirm"):
         post_price_row(COMPLETE_ROW, url="https://tracker.example/graphql")
 
 
 @patch("meso_market_collector.api_client.requests.post")
-def test_post_price_row_still_propagates_http_level_errors(mock_post):
+def test_post_price_row_reports_http_level_errors_as_unavailable(mock_post):
     mock_post.return_value = _fake_response(
         {"unreachable": "body should never be read"},
         raise_for_status_error=requests.HTTPError("500 Server Error"),
     )
 
-    with pytest.raises(requests.HTTPError):
+    with pytest.raises(TrackerUnavailable, match="500 Server Error"):
         post_price_row(COMPLETE_ROW, url="https://tracker.example/graphql")
+
+
+@patch("meso_market_collector.api_client.requests.post")
+def test_post_price_row_reports_no_connection_as_unavailable(mock_post):
+    mock_post.side_effect = requests.ConnectionError("Name or service not known")
+
+    with pytest.raises(TrackerUnavailable, match="Name or service not known"):
+        post_price_row(COMPLETE_ROW, url="https://tracker.example/graphql")
+
+
+@patch("meso_market_collector.api_client.requests.post")
+def test_a_rejected_row_is_not_reported_as_unavailable(mock_post):
+    mock_post.return_value = _fake_response({"errors": [{"message": "average must be a positive integer"}]})
+
+    with pytest.raises(ValueError) as exc_info:
+        post_price_row(COMPLETE_ROW, url="https://tracker.example/graphql")
+
+    assert not isinstance(exc_info.value, TrackerUnavailable)

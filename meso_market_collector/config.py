@@ -20,6 +20,7 @@ TEMPLATES_DIR = PROJECT_ROOT / "assets" / "templates"
 LOCAL_TEMPLATES_DIR = PROJECT_ROOT / "assets" / "templates.local"
 DATA_DIR = PROJECT_ROOT / "data"
 CSV_PATH = DATA_DIR / "price_history.csv"
+UNPOSTED_PATH = DATA_DIR / "unposted.json"
 
 ENV_FILE = PROJECT_ROOT / ".env"  # gitignored - never commit it
 load_dotenv(ENV_FILE)  # doesn't override variables already set

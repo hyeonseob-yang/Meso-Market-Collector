@@ -15,6 +15,10 @@ mutation RecordPrice($price: PriceInput!) {
 }
 """
 
+class TrackerUnavailable(Exception):
+    """Tracker couldn't take the row right now, so posting it again later may work."""
+
+
 # What a failed insert can return in place of an id, e.g. str(None).
 _PLACEHOLDER_IDS = {"none", "null", "nan", "undefined"}
 
@@ -48,8 +52,11 @@ def _post(url: str, payload: dict, timeout: float) -> dict:
             "(MESO_TRACKER_RECORD_PRICE_SECRET, e.g. in .env) - posting without one",
             flush=True,
         )
-    response = requests.post(url, json=payload, headers=headers, timeout=timeout)
-    response.raise_for_status()
+    try:
+        response = requests.post(url, json=payload, headers=headers, timeout=timeout)
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        raise TrackerUnavailable(f"Couldn't reach Tracker: {exc}") from exc
     return response.json()
 
 
@@ -69,7 +76,8 @@ def post_price_row(row: dict, url: str | None = None, timeout: float = 10.0) -> 
     # means nothing was recorded.
     price_id = body.get("data", {}).get("recordPrice")
     if not price_id or str(price_id).strip().lower() in _PLACEHOLDER_IDS:
+        # Seen when Tracker's database is paused, which clears once it's resumed.
         message = f"Tracker did not confirm the price row was recorded - response: {body!r}"
         print(message, file=sys.stderr, flush=True)
-        raise ValueError(message)
+        raise TrackerUnavailable(message)
     print(f"Recorded on Tracker as price id={price_id}", flush=True)

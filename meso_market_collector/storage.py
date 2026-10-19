@@ -1,13 +1,14 @@
 """Append-only CSV storage for collected price points, plus raw snapshots."""
 
 import csv
+import json
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from PIL import Image
 
-from .config import CSV_PATH, DATA_DIR
+from .config import CSV_PATH, DATA_DIR, UNPOSTED_PATH
 
 # Captures the timestamp from save_snapshot's "<item>_<timestamp>.png".
 _SNAPSHOT_TIMESTAMP_RE = re.compile(r"_(\d{8}T\d{12})\.png$")
@@ -38,6 +39,24 @@ def append_price_row(row: dict, csv_path: Path = CSV_PATH) -> None:
         if is_new:
             writer.writeheader()
         writer.writerow(line)
+
+
+def save_unposted_rows(rows: list[dict], path: Path = UNPOSTED_PATH) -> None:
+    if not rows:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps([{**row, "datetime": utc_timestamp(row.get("datetime"))} for row in rows], indent=1),
+        encoding="utf-8",
+    )
+
+
+def load_unposted_rows(path: Path = UNPOSTED_PATH) -> list[dict]:
+    if not path.exists():
+        return []
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    return [{**row, "datetime": datetime.fromisoformat(row["datetime"])} for row in rows]
 
 
 def save_snapshot(item: str, image: Image.Image, snapshot_dir: Path = DATA_DIR / "snapshots") -> Path:

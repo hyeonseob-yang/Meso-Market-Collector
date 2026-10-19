@@ -172,7 +172,11 @@ leave Notes blank.
 - **`data/price_history.csv`** — one row per run, with the same column
   names as Tracker: `datetime` (collection time, UTC), `average`,
   `buy100M`, `buy1B`, `buy10B`, `sell100M`, `sell1B`, `sell10B`, `notes`.
-- **Tracker** — the same row.
+- **Tracker** — the same row. If Tracker can't take it (no internet, a
+  server error, or its database paused), the row waits in
+  `data/unposted.json` and is sent, with its original time, at the start of
+  the next run's post. The run logs a warning and otherwise finishes
+  normally.
 - **`data/snapshots/`** — the image of every price box, named with the
   value OCR read (e.g. `average_406_<timestamp>.png`), for checking a
   reading. Deleted after 7 days (`max_age_days` in `config/routine.json`).
@@ -192,6 +196,11 @@ recorded, with `Possible OCR misread: …` in `notes`.
   step failed (e.g. `timeout_wait_for_image_login_button_…png`). The game
   and launcher are still closed afterwards. If the next run finds them open
   anyway, it logs what was left and saves `timeout_leftover_<timestamp>.png`.
+- **Rows keep being queued.** `session.log` shows `row(s) queued for the
+  next run` with the reason. Once Tracker is reachable again (e.g. its
+  database is resumed), the next run sends the whole backlog. A row Tracker
+  rejects outright isn't queued: that run fails with Tracker's error, and the
+  row stays only in the CSV.
 - **A screen check keeps timing out.** The template image no longer matches
   (display change or game update): recapture it into
   `assets/templates.local/`.

@@ -7,6 +7,8 @@ from meso_market_collector.storage import (
     PRICE_ROW_FIELDNAMES,
     append_price_row,
     clear_old_snapshots,
+    load_unposted_rows,
+    save_unposted_rows,
 )
 
 COLLECTED_AT = datetime(2026, 2, 9, 17, 50, tzinfo=timezone.utc)
@@ -171,3 +173,29 @@ def test_clear_old_snapshots_treats_failure_screenshots_like_any_other_without_a
     deleted = clear_old_snapshots(max_age_days=7, snapshot_dir=tmp_path, now=now)
 
     assert deleted == [month_old_failure]
+
+
+def test_unposted_rows_round_trip_with_their_collection_time(tmp_path):
+    path = tmp_path / "unposted.json"
+    rows = [
+        {"datetime": COLLECTED_AT, "average": 377, "notes": ""},
+        {"datetime": datetime(2026, 2, 9, 10, 51, tzinfo=timezone(timedelta(hours=-7))), "average": 378, "notes": "x"},
+    ]
+
+    save_unposted_rows(rows, path=path)
+
+    assert load_unposted_rows(path=path) == rows
+    assert all(row["datetime"].tzinfo is not None for row in load_unposted_rows(path=path))
+
+
+def test_no_unposted_rows_file_means_nothing_queued(tmp_path):
+    assert load_unposted_rows(path=tmp_path / "unposted.json") == []
+
+
+def test_saving_no_unposted_rows_removes_the_file(tmp_path):
+    path = tmp_path / "unposted.json"
+    save_unposted_rows([{"datetime": COLLECTED_AT, "average": 377}], path=path)
+
+    save_unposted_rows([], path=path)
+
+    assert not path.exists()

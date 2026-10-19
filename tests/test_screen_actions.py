@@ -1,10 +1,12 @@
 """ScreenActions with pyautogui, pygetwindow and time faked."""
+from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import MagicMock, create_autospec
+from unittest.mock import MagicMock, call, create_autospec
 
 import pytest
 
-from meso_market_collector import config
+from meso_market_collector import config, storage
+from meso_market_collector.api_client import TrackerUnavailable
 
 try:
     from meso_market_collector import screen_actions
@@ -414,3 +416,65 @@ def test_clear_old_snapshots_passes_the_failure_limit_through(monkeypatch):
     screen_actions.ScreenActions().clear_old_snapshots(7, failure_max_age_days=90)
 
     clear.assert_called_once_with(7, failure_max_age_days=90)
+
+
+def _row(hour):
+    return {"datetime": datetime(2026, 10, 19, hour, 1, tzinfo=timezone.utc), **_readings(buy_100m=427), "notes": ""}
+
+
+@pytest.fixture
+def queue_file(monkeypatch, tmp_path):
+    path = tmp_path / "unposted.json"
+    monkeypatch.setattr(screen_actions, "load_unposted_rows", lambda: storage.load_unposted_rows(path=path))
+    monkeypatch.setattr(screen_actions, "save_unposted_rows", lambda rows: storage.save_unposted_rows(rows, path=path))
+    return path
+
+
+@pytest.fixture
+def tracker(monkeypatch):
+    fake = create_autospec(screen_actions.post_price_row_api)
+    monkeypatch.setattr(screen_actions, "post_price_row_api", fake)
+    return fake
+
+
+def _post(row):
+    actions = screen_actions.ScreenActions()
+    actions._last_saved_row = row
+    actions.post_price_row()
+
+
+def test_a_row_tracker_cannot_take_is_queued_and_the_run_carries_on(queue_file, tracker, capsys):
+    tracker.side_effect = TrackerUnavailable("Couldn't reach Tracker")
+
+    _post(_row(10))
+
+    assert storage.load_unposted_rows(path=queue_file) == [_row(10)]
+    assert "WARNING" in capsys.readouterr().out
+
+
+def test_queued_rows_are_posted_oldest_first_before_the_new_row(queue_file, tracker):
+    storage.save_unposted_rows([_row(8), _row(9)], path=queue_file)
+
+    _post(_row(10))
+
+    assert tracker.call_args_list == [call(_row(8)), call(_row(9)), call(_row(10))]
+    assert not queue_file.exists()
+
+
+def test_rows_not_yet_posted_stay_queued_in_order(queue_file, tracker):
+    storage.save_unposted_rows([_row(8), _row(9)], path=queue_file)
+    tracker.side_effect = [None, TrackerUnavailable("Couldn't reach Tracker")]
+
+    _post(_row(10))
+
+    assert storage.load_unposted_rows(path=queue_file) == [_row(9), _row(10)]
+
+
+def test_a_rejected_row_fails_the_run_and_is_dropped_but_the_rest_stay_queued(queue_file, tracker):
+    storage.save_unposted_rows([_row(9)], path=queue_file)
+    tracker.side_effect = ValueError("Tracker rejected the price row")
+
+    with pytest.raises(ValueError, match="rejected"):
+        _post(_row(10))
+
+    assert storage.load_unposted_rows(path=queue_file) == [_row(10)]
