@@ -223,5 +223,11 @@ recorded, with `Possible OCR misread: …` in `notes`.
 .\.venv\Scripts\python.exe -m pytest
 ```
 
+To see which lines the tests don't reach, add `--cov`:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest --cov
+```
+
 The steps of a run are listed in `config/routine.json`. See
 [CLAUDE.md](CLAUDE.md) for how changes are tested.

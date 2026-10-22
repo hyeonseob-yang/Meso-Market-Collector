@@ -12,3 +12,11 @@ build-backend = "setuptools.build_meta"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["meso_market_collector"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
