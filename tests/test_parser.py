@@ -1,5 +1,5 @@
-"""How well Tesseract reads the digits needs the real binary, so it's verified
-live; with Tesseract faked, everything around it is tested here."""
+"""Tesseract is faked here, so these tests can't show how accurately it reads
+the digits. That's checked in live runs."""
 from types import SimpleNamespace
 
 from PIL import Image
