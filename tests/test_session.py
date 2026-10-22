@@ -1,5 +1,6 @@
 """session.main's command-line handling, with the routine itself faked."""
 import sys
+from types import SimpleNamespace
 from unittest.mock import create_autospec
 
 import pytest
@@ -34,3 +35,25 @@ def test_notes_default_to_blank(monkeypatch, screen_actions_class):
     session.main()
 
     screen_actions_class.assert_called_once_with(notes="")
+
+
+def _elevated(monkeypatch, is_admin):
+    shell32 = SimpleNamespace(IsUserAnAdmin=lambda: is_admin)
+    monkeypatch.setattr(session, "ctypes", SimpleNamespace(windll=SimpleNamespace(shell32=shell32)))
+    monkeypatch.setattr(sys, "argv", ["session", "--task-name", "Launch"])
+
+
+def test_warns_when_not_running_elevated(monkeypatch, screen_actions_class, capsys):
+    _elevated(monkeypatch, is_admin=0)
+
+    session.main()
+
+    assert "not running elevated" in capsys.readouterr().out
+
+
+def test_no_warning_when_running_elevated(monkeypatch, screen_actions_class, capsys):
+    _elevated(monkeypatch, is_admin=1)
+
+    session.main()
+
+    assert "not running elevated" not in capsys.readouterr().out

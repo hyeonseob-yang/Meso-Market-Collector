@@ -136,6 +136,11 @@ PROCESSES = ["MapleStory.exe", "nexon_client.exe"]
             id="record_leftovers",
         ),
         pytest.param(
+            Step(action="wait_for_stable_image", template="a.png"),
+            call.wait_for_stable_image("a.png"),
+            id="wait_for_stable_image",
+        ),
+        pytest.param(
             Step(action="wait_for_image", template="a.png"),
             call.wait_for_image("a.png", None, None),
             id="wait_for_image",

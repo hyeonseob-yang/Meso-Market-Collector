@@ -35,6 +35,9 @@ class FakeWindow:
     def activate(self):
         self.activated += 1
 
+    def restore(self):
+        self.isMinimized = False
+
 
 @pytest.fixture
 def clock(monkeypatch):
@@ -146,6 +149,38 @@ def test_wait_for_process_exit_times_out_naming_what_is_still_running(monkeypatc
     assert clock.now >= 3
 
 
+def _fake_subprocess(monkeypatch, stdout=""):
+    run = MagicMock(return_value=SimpleNamespace(stdout=stdout))
+    monkeypatch.setattr(screen_actions, "subprocess", SimpleNamespace(run=run))
+    return run
+
+
+def test_run_task_starts_the_scheduled_task(monkeypatch):
+    run = _fake_subprocess(monkeypatch)
+
+    screen_actions.ScreenActions().run_task("MesoMarketCollector_KillMapleStory")
+
+    run.assert_called_once_with(["schtasks", "/run", "/tn", "MesoMarketCollector_KillMapleStory"], check=True)
+
+
+@pytest.mark.parametrize(
+    "process, tasklist_output, running",
+    [
+        pytest.param("MapleStory.exe", '"MapleStory.exe","18244","Console","1","1,402,128 K"\n', True, id="running"),
+        pytest.param(
+            "maplestory.exe", '"MapleStory.exe","18244","Console","1","1,402,128 K"\n', True, id="case_insensitive"
+        ),
+        pytest.param(
+            "MapleStory.exe", "INFO: No tasks are running which match the specified criteria.\n", False, id="not_running"
+        ),
+    ],
+)
+def test_is_running_reads_tasklist_output(monkeypatch, process, tasklist_output, running):
+    _fake_subprocess(monkeypatch, stdout=tasklist_output)
+
+    assert screen_actions.ScreenActions()._is_running(process) is running
+
+
 class FocusableWindow(FakeWindow):
     """A window that actually takes focus when activated (unless `stuck`)."""
 
@@ -234,6 +269,32 @@ def test_click_refuses_if_game_cannot_be_refocused(focus_setup):
         actions._click_box((10, 10))
 
     assert fake.clicked_with_focus_on == []  # never clicked into the wrong window
+
+
+def test_activate_restores_a_minimized_window(monkeypatch, clock):
+    window = FakeWindow()
+    window.isMinimized = True
+    _fake_gw(monkeypatch, active=window)
+
+    assert screen_actions.ScreenActions()._activate(window) is True
+    assert window.isMinimized is False
+
+
+def test_activate_treats_windows_error_code_0_as_success(monkeypatch, clock):
+    window = FakeWindow()
+    window.activate = MagicMock(side_effect=Exception("Error code from Windows: 0 - The operation completed successfully."))
+    _fake_gw(monkeypatch, active=window)
+
+    assert screen_actions.ScreenActions()._activate(window) is True
+
+
+def test_activate_raises_any_other_windows_error(monkeypatch, clock):
+    window = FakeWindow()
+    window.activate = MagicMock(side_effect=Exception("Error code from Windows: 5 - Access is denied."))
+    _fake_gw(monkeypatch, active=window)
+
+    with pytest.raises(Exception, match="Access is denied"):
+        screen_actions.ScreenActions()._activate(window)
 
 
 class FakePyautogui:
@@ -330,6 +391,162 @@ def test_click_image_if_present_carries_on_when_template_never_shows(monkeypatch
 
     assert fake.events == []  # no click, and no exception
     assert clock.now >= 10  # gave it the full time before moving on
+
+
+def _scripted(monkeypatch, found, **settings):
+    """ScreenActions whose _locate returns found(template) at each poll, and whose clicks are only recorded."""
+    actions = screen_actions.ScreenActions(poll_interval=0.5, **settings)
+    clicks = []
+    monkeypatch.setattr(actions, "_locate", lambda template, confidence=None: found(template))
+    monkeypatch.setattr(actions, "_click_box", clicks.append)
+    monkeypatch.setattr(actions, "_record_click", lambda template, n: None)
+    return actions, clicks
+
+
+def test_wait_for_image_returns_the_box_once_it_appears(monkeypatch, clock):
+    actions, _ = _scripted(monkeypatch, lambda template: "box" if clock.now >= 1 else None)
+
+    assert actions.wait_for_image("login_button.png") == "box"
+    assert clock.now == 1
+
+
+def test_wait_for_image_times_out_naming_the_template(monkeypatch, clock):
+    actions, _ = _scripted(monkeypatch, lambda template: None, timeout=3)
+
+    with pytest.raises(TimeoutError, match="login_button.png"):
+        actions.wait_for_image("login_button.png")
+
+    assert clock.now >= 3
+
+
+def test_wait_for_image_prints_its_message(monkeypatch, clock, capsys):
+    actions, _ = _scripted(monkeypatch, lambda template: "box")
+
+    actions.wait_for_image("sell_mesos_active.png", message="Waiting for the Sell Mesos tab")
+
+    assert "Waiting for the Sell Mesos tab" in capsys.readouterr().out
+
+
+def test_wait_for_stable_image_returns_once_seen_for_stable_seconds(monkeypatch, clock):
+    actions, _ = _scripted(monkeypatch, lambda template: "box", stable_seconds=1.0)
+
+    assert actions.wait_for_stable_image("quick_move_button.png") == "box"
+    assert clock.now == 1.0
+
+
+def test_wait_for_stable_image_restarts_the_count_when_the_image_flickers(monkeypatch, clock):
+    actions, _ = _scripted(monkeypatch, lambda template: None if clock.now == 0.5 else "box", stable_seconds=1.0)
+
+    actions.wait_for_stable_image("quick_move_button.png")
+
+    assert clock.now == 2.0  # seen from 1.0 after the gap at 0.5, not from 0
+
+
+def test_wait_for_stable_image_times_out_if_it_never_stays(monkeypatch, clock):
+    actions, _ = _scripted(
+        monkeypatch, lambda template: "box" if int(clock.now * 2) % 2 == 0 else None, stable_seconds=1.0, timeout=5
+    )
+
+    with pytest.raises(TimeoutError, match="stabilize"):
+        actions.wait_for_stable_image("quick_move_button.png")
+
+
+def test_click_image_waits_for_the_image_then_clicks_it(monkeypatch, clock):
+    actions, clicks = _scripted(monkeypatch, lambda template: "box" if clock.now >= 1 else None)
+
+    actions.click_image("quick_move_button.png")
+
+    assert clicks == ["box"]
+
+
+def test_click_until_image_clicks_once_when_the_next_screen_appears(monkeypatch, clock):
+    actions, clicks = _scripted(
+        monkeypatch, lambda template: "login" if template == "login.png" else ("world" if clicks else None)
+    )
+
+    actions.click_until_image("login.png", until="world.png", attempts=3, retry_seconds=20)
+
+    assert clicks == ["login"]
+
+
+def test_click_until_image_clicks_again_while_the_button_still_shows(monkeypatch, clock):
+    actions, clicks = _scripted(
+        monkeypatch, lambda template: "login" if template == "login.png" else ("world" if len(clicks) >= 2 else None)
+    )
+
+    actions.click_until_image("login.png", until="world.png", attempts=3, retry_seconds=20)
+
+    assert clicks == ["login", "login"]
+    assert clock.now >= 20  # gave the first click its full retry_seconds
+
+
+def test_click_until_image_does_not_click_again_once_the_button_is_gone(monkeypatch, clock):
+    def found(template):
+        if template == "login.png":
+            return None if clicks else "login"  # the game is loading after the first click
+        return "world" if clock.now >= 50 else None
+
+    actions, clicks = _scripted(monkeypatch, found)
+
+    actions.click_until_image("login.png", until="world.png", attempts=3, retry_seconds=20)
+
+    assert clicks == ["login"]
+
+
+def test_click_until_image_gives_up_after_its_attempts(monkeypatch, clock, capsys):
+    actions, clicks = _scripted(
+        monkeypatch, lambda template: "login" if template == "login.png" else None, timeout=60
+    )
+
+    with pytest.raises(TimeoutError, match="world.png"):
+        actions.click_until_image(
+            "login.png", until="world.png", message="Click it by hand.", attempts=3, retry_seconds=20
+        )
+
+    assert clicks == ["login"] * 3
+    assert "Click it by hand." in capsys.readouterr().out
+
+
+def test_record_click_saves_the_screen_before_each_click(monkeypatch, screenshots, capsys):
+    monkeypatch.setattr(
+        screen_actions, "pyautogui", SimpleNamespace(screenshot=lambda: "the screen", position=lambda: (1044, 880))
+    )
+    _fake_gw(monkeypatch, active=SimpleNamespace(title="MapleStory"))
+
+    screen_actions.ScreenActions()._record_click("login_button.png", 2)
+
+    assert screenshots == [("click2_login_button", "the screen")]
+    out = capsys.readouterr().out
+    assert "click 2" in out and "(1044, 880)" in out and "'MapleStory'" in out
+
+
+@pytest.fixture
+def price_boxes(monkeypatch, screenshots):
+    """Two price boxes whose crops OCR reads as 411 and as nothing."""
+    regions = [config.Region("meso_1", 0, 0, 10, 10), config.Region("meso_2", 0, 20, 10, 10)]
+    readings = {"crop of meso_1": 411, "crop of meso_2": None}
+    monkeypatch.setattr(screen_actions, "load_regions", lambda: regions)
+    monkeypatch.setattr(screen_actions, "capture_region", lambda region: f"crop of {region.name}")
+    monkeypatch.setattr(screen_actions, "parse_price", readings.get)
+    return screenshots
+
+
+def test_record_prices_records_each_box_under_its_label_and_keeps_every_crop(price_boxes):
+    actions = screen_actions.ScreenActions()
+
+    actions.record_prices({"meso_1": "average", "meso_2": "sell100M"})
+
+    assert actions._readings == {"average": 411, "sell100M": None}
+    assert price_boxes == [("average_411", "crop of meso_1"), ("sell100M_unreadable", "crop of meso_2")]
+
+
+def test_record_prices_adds_to_readings_from_the_other_tab(price_boxes):
+    actions = screen_actions.ScreenActions()
+
+    actions.record_prices({"meso_1": "sell100M"})
+    actions.record_prices({"meso_1": "buy100M"})
+
+    assert actions._readings == {"sell100M": 411, "buy100M": 411}
 
 
 def _readings(buy_100m):
@@ -478,3 +695,9 @@ def test_a_rejected_row_fails_the_run_and_is_dropped_but_the_rest_stay_queued(qu
         _post(_row(10))
 
     assert storage.load_unposted_rows(path=queue_file) == [_row(10)]
+
+
+def test_wait_pauses_for_the_given_seconds(clock):
+    screen_actions.ScreenActions().wait(25)
+
+    assert clock.now == 25

@@ -1,10 +1,13 @@
-"""parse_price needs the real Tesseract binary, so it's verified live; the
-text and plausibility logic around it is tested here."""
+"""How well Tesseract reads the digits needs the real binary, so it's verified
+live; with Tesseract faked, everything around it is tested here."""
+from types import SimpleNamespace
+
 from PIL import Image
 
 import pytest
 
-from meso_market_collector.parser import _parse_price_text, _prepare_image, find_implausible_prices
+from meso_market_collector import parser
+from meso_market_collector.parser import _parse_price_text, _prepare_image, find_implausible_prices, parse_price
 
 
 def _row(average, buy, sell):
@@ -64,6 +67,35 @@ def test_find_implausible_prices_ignores_missing_values():
     row = _row(None, (None, 427, 427), (418, 418, None))
 
     assert find_implausible_prices(row) == []
+
+
+def test_find_implausible_prices_handles_a_side_with_no_readings():
+    row = _row(400, (None, None, None), (398, 398, 450))
+
+    assert find_implausible_prices(row) == ["sell10B"]
+
+
+def test_find_implausible_prices_has_nothing_to_flag_when_nothing_was_read():
+    assert find_implausible_prices(_row(None, (None, None, None), (None, None, None))) == []
+
+
+def test_parse_price_gives_none_without_tesseract(monkeypatch):
+    monkeypatch.setattr(parser, "pytesseract", None)
+
+    assert parse_price(Image.new("RGB", (65, 20))) is None
+
+
+def test_parse_price_reads_the_prepared_image(monkeypatch):
+    seen = []
+
+    def image_to_string(image, config):
+        seen.append(image.size)
+        return " 1,234\n"
+
+    monkeypatch.setattr(parser, "pytesseract", SimpleNamespace(image_to_string=image_to_string))
+
+    assert parse_price(Image.new("RGB", (65, 20))) == 1234
+    assert seen == [(231, 96)]  # padded and upscaled before OCR
 
 
 def test_prepare_image_grayscales_pads_and_upscales_3x():

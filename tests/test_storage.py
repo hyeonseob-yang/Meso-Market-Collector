@@ -3,12 +3,14 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from meso_market_collector.storage import (
     PRICE_ROW_FIELDNAMES,
     append_price_row,
     clear_old_snapshots,
     load_unposted_rows,
+    save_snapshot,
     save_unposted_rows,
 )
 
@@ -30,6 +32,16 @@ def test_append_price_row_fills_missing_columns_blank(tmp_path):
     assert rows == [
         {**dict.fromkeys(PRICE_ROW_FIELDNAMES, ""), "datetime": "2026-02-09T17:50:00+00:00", "average": "377"}
     ]
+
+
+def test_append_price_row_writes_the_header_only_once(tmp_path):
+    csv_path = tmp_path / "price_history.csv"
+
+    append_price_row({"datetime": COLLECTED_AT, "average": 377}, csv_path=csv_path)
+    append_price_row({"datetime": COLLECTED_AT, "average": 378}, csv_path=csv_path)
+
+    lines = csv_path.read_text(encoding="utf-8").splitlines()
+    assert [line.split(",")[1] for line in lines] == ["average", "377", "378"]
 
 
 def test_append_price_row_writes_tracker_named_header_and_row(tmp_path):
@@ -138,6 +150,22 @@ def test_append_price_row_writes_notes(tmp_path):
 
     assert row["buy100M"] == "42"
     assert row["notes"] == "Possible OCR misread: buy100M=42"
+
+
+def test_save_snapshot_writes_a_png_that_cleanup_can_date(tmp_path):
+    path = save_snapshot("average_411", Image.new("RGB", (4, 3)), snapshot_dir=tmp_path)
+
+    assert path.parent == tmp_path
+    assert Image.open(path).size == (4, 3)
+    tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
+    assert clear_old_snapshots(max_age_days=0.5, snapshot_dir=tmp_path, now=tomorrow) == [path]
+
+
+def test_clear_old_snapshots_measures_age_from_now_by_default(tmp_path):
+    old = tmp_path / _snapshot_filename("average_406", datetime(2020, 1, 1, tzinfo=timezone.utc))
+    old.write_bytes(b"")
+
+    assert clear_old_snapshots(max_age_days=7, snapshot_dir=tmp_path) == [old]
 
 
 def _timeout_screenshot(tmp_path, taken_at):

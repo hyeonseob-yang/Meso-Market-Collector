@@ -168,6 +168,18 @@ UNKNOWN_DATETIME_FIELD = {
 
 
 @patch("meso_market_collector.api_client.requests.post")
+def test_post_price_row_posts_to_the_configured_address_by_default(mock_post, monkeypatch):
+    monkeypatch.setattr(
+        "meso_market_collector.api_client.get_tracker_api_url", lambda: "https://configured.example/graphql"
+    )
+    mock_post.return_value = _fake_response({"data": {"recordPrice": "42"}})
+
+    post_price_row(COMPLETE_ROW)
+
+    assert mock_post.call_args.args[0] == "https://configured.example/graphql"
+
+
+@patch("meso_market_collector.api_client.requests.post")
 def test_post_price_row_sends_the_rows_collection_time(mock_post):
     mock_post.return_value = _fake_response({"data": {"recordPrice": "42"}})
 
