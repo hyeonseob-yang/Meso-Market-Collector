@@ -24,8 +24,12 @@ _PLACEHOLDER_IDS = {"none", "null", "nan", "undefined"}
 
 
 def build_price_payload(row: dict) -> dict:
-    """Raises if the time or any price is missing, rather than send a made-up value."""
-    missing = [field for field in ["datetime", *PRICE_FIELDS] if row.get(field) is None]
+    """Raises if the time or any Buy/Sell price is missing, rather than send a made-up value.
+
+    A missing average is sent as null: the game can genuinely show none (it shows 0).
+    """
+    required = ["datetime", *(field for field in PRICE_FIELDS if field != "average")]
+    missing = [field for field in required if row.get(field) is None]
     if missing:
         message = (
             "Refusing to post price row to Tracker - missing/unreadable "
@@ -37,7 +41,7 @@ def build_price_payload(row: dict) -> dict:
 
     price = {"datetime": utc_timestamp(row["datetime"]), "notes": row.get("notes") or ""}
     for field in PRICE_FIELDS:
-        price[field] = int(row[field])
+        price[field] = None if row.get(field) is None else int(row[field])
     return {"query": RECORD_PRICE_MUTATION, "variables": {"price": price}}
 
 

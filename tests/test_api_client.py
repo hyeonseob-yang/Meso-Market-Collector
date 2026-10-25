@@ -95,6 +95,17 @@ def test_build_price_payload_raises_on_missing_price_key():
         build_price_payload(row)
 
 
+def test_build_price_payload_sends_a_missing_average_as_null():
+    row = dict(COMPLETE_ROW, average=None)
+
+    price = build_price_payload(row)["variables"]["price"]
+
+    assert price["average"] is None
+    assert {field: price[field] for field in PRICES if field != "average"} == {
+        field: value for field, value in PRICES.items() if field != "average"
+    }
+
+
 def test_build_price_payload_reports_all_missing_fields_at_once():
     row = {"average": 377}
 

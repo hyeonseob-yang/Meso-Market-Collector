@@ -280,9 +280,14 @@ class ScreenActions:
             self._readings[label] = price
 
     def save_price_row(self) -> None:
+        notes = self.notes
+        if self._readings.get("average") == 0:
+            # The game shows 0 when it has no average to give; 0 isn't a price.
+            self._readings["average"] = None
+            notes = "; ".join(filter(None, [notes, "Average showed 0"]))
+
         # A suspect price is flagged, not blanked: a blank would block the post.
         suspect = find_implausible_prices(self._readings)
-        notes = self.notes
         if suspect:
             misread = "Possible OCR misread: " + ", ".join(f"{c}={self._readings[c]}" for c in suspect)
             print(f"WARNING: {misread} - doesn't fit the rest of the row; noted on the row", flush=True)
