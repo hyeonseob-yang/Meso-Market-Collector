@@ -10,6 +10,7 @@ from meso_market_collector.api_client import (
     build_price_payload,
     post_price_row,
 )
+from meso_market_collector.storage import AVERAGE_SHOWED_0
 
 PRICES = {
     "average": 310,
@@ -95,8 +96,8 @@ def test_build_price_payload_raises_on_missing_price_key():
         build_price_payload(row)
 
 
-def test_build_price_payload_sends_a_missing_average_as_null():
-    row = dict(COMPLETE_ROW, average=None)
+def test_build_price_payload_sends_null_when_the_game_showed_an_average_of_0():
+    row = dict(COMPLETE_ROW, average=None, notes=f"manual; {AVERAGE_SHOWED_0}")
 
     price = build_price_payload(row)["variables"]["price"]
 
@@ -104,6 +105,13 @@ def test_build_price_payload_sends_a_missing_average_as_null():
     assert {field: price[field] for field in PRICES if field != "average"} == {
         field: value for field, value in PRICES.items() if field != "average"
     }
+
+
+def test_build_price_payload_refuses_an_unreadable_average():
+    row = dict(COMPLETE_ROW, average=None)
+
+    with pytest.raises(ValueError, match="average"):
+        build_price_payload(row)
 
 
 def test_build_price_payload_reports_all_missing_fields_at_once():

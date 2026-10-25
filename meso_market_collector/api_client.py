@@ -5,7 +5,7 @@ import sys
 import requests
 
 from .config import get_record_price_secret, get_tracker_api_url
-from .storage import PRICE_FIELDS, utc_timestamp
+from .storage import AVERAGE_SHOWED_0, PRICE_FIELDS, utc_timestamp
 
 RECORD_PRICE_SECRET_HEADER = "x-record-price-secret"
 
@@ -24,11 +24,13 @@ _PLACEHOLDER_IDS = {"none", "null", "nan", "undefined"}
 
 
 def build_price_payload(row: dict) -> dict:
-    """Raises if the time or any Buy/Sell price is missing, rather than send a made-up value.
+    """Raises if the time or any price is missing, rather than send a made-up value.
 
-    A missing average is sent as null: the game can genuinely show none (it shows 0).
+    The exception is an average the game showed as 0, which is sent as null.
     """
-    required = ["datetime", *(field for field in PRICE_FIELDS if field != "average")]
+    required = ["datetime", *PRICE_FIELDS]
+    if AVERAGE_SHOWED_0 in (row.get("notes") or ""):
+        required.remove("average")
     missing = [field for field in required if row.get(field) is None]
     if missing:
         message = (

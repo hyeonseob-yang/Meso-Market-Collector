@@ -15,6 +15,7 @@ from .capture import capture_region
 from .config import get_template_path, load_regions
 from .parser import find_implausible_prices, parse_price
 from .storage import (
+    AVERAGE_SHOWED_0,
     FAILURE_SNAPSHOT_PREFIX,
     append_price_row,
     clear_old_snapshots,
@@ -281,13 +282,10 @@ class ScreenActions:
 
     def save_price_row(self) -> None:
         notes = self.notes
-        average = self._readings.get("average")
-        if average == 0:
+        if self._readings.get("average") == 0:
             # The game shows 0 when it has no average to give; 0 isn't a price.
             self._readings["average"] = None
-            notes = "; ".join(filter(None, [notes, "Average showed 0"]))
-        elif average is None:
-            notes = "; ".join(filter(None, [notes, "Average unreadable"]))
+            notes = "; ".join(filter(None, [notes, AVERAGE_SHOWED_0]))
 
         # A suspect price is flagged, not blanked: a blank would block the post.
         suspect = find_implausible_prices(self._readings)

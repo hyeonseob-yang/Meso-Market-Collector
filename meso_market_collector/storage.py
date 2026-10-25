@@ -19,6 +19,9 @@ FAILURE_SNAPSHOT_PREFIX = "timeout_"
 PRICE_FIELDS = ["average", "buy100M", "buy1B", "buy10B", "sell100M", "sell1B", "sell10B"]
 PRICE_ROW_FIELDNAMES = ["datetime", *PRICE_FIELDS, "notes"]
 
+# Marks a blank average as the game's own, not an OCR failure; such rows are still posted.
+AVERAGE_SHOWED_0 = "Average showed 0"
+
 
 def utc_timestamp(collected_at: datetime | None) -> str:
     """A row's `datetime` as the UTC text stored in the CSV and sent to Tracker."""

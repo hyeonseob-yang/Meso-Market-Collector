@@ -189,9 +189,9 @@ leave Notes blank.
 A price that doesn't fit the rest of its row (e.g. 427 read as 42) is still
 recorded, with `Possible OCR misread: …` in `notes`.
 
-`average` is left blank (null on Tracker) when the game shows 0 for it,
-noted as `Average showed 0`, or when OCR can't read it, noted as
-`Average unreadable`. The Buy and Sell prices are always required.
+When the game shows 0 for the average, `average` is left blank (null on
+Tracker) and noted as `Average showed 0`. A price OCR can't read, average
+included, is left blank in the CSV and the row isn't sent to Tracker.
 
 ## Troubleshooting
 
