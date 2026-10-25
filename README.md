@@ -190,7 +190,8 @@ A price that doesn't fit the rest of its row (e.g. 427 read as 42) is still
 recorded, with `Possible OCR misread: …` in `notes`.
 
 `average` is left blank (null on Tracker) when the game shows 0 for it,
-noted as `Average showed 0`. The Buy and Sell prices are always required.
+noted as `Average showed 0`, or when OCR can't read it, noted as
+`Average unreadable`. The Buy and Sell prices are always required.
 
 ## Troubleshooting
 

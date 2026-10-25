@@ -618,6 +618,17 @@ def test_save_price_row_records_an_average_of_0_as_missing_not_misread(saved_row
     ]
 
 
+def test_save_price_row_notes_an_unreadable_average(saved_rows):
+    actions = screen_actions.ScreenActions()
+    actions._readings = {**_readings(buy_100m=427), "average": None}
+
+    actions.save_price_row()
+
+    assert [_without_time(row) for row in saved_rows] == [
+        {**_readings(buy_100m=427), "average": None, "notes": "Average unreadable"}
+    ]
+
+
 def test_save_price_row_records_the_runs_notes(saved_rows):
     actions = screen_actions.ScreenActions(notes="manual")
     actions._readings = _readings(buy_100m=427)
