@@ -281,10 +281,13 @@ class ScreenActions:
 
     def save_price_row(self) -> None:
         notes = self.notes
-        if self._readings.get("average") == 0:
+        average = self._readings.get("average")
+        if average == 0:
             # The game shows 0 when it has no average to give; 0 isn't a price.
             self._readings["average"] = None
             notes = "; ".join(filter(None, [notes, "Average showed 0"]))
+        elif average is None:
+            notes = "; ".join(filter(None, [notes, "Average unreadable"]))
 
         # A suspect price is flagged, not blanked: a blank would block the post.
         suspect = find_implausible_prices(self._readings)
