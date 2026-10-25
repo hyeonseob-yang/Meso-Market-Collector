@@ -69,6 +69,19 @@ def test_find_implausible_prices_ignores_missing_values():
     assert find_implausible_prices(row) == []
 
 
+def test_find_implausible_prices_accepts_an_average_of_0():
+    # The game shows 0 when it has no average to give.
+    row = _row(0, (427, 427, 427), (418, 418, 418))
+
+    assert find_implausible_prices(row) == []
+
+
+def test_find_implausible_prices_still_flags_a_buy_or_sell_of_0():
+    row = _row(420, (0, 427, 427), (418, 418, 418))
+
+    assert find_implausible_prices(row) == ["buy100M"]
+
+
 def test_find_implausible_prices_handles_a_side_with_no_readings():
     row = _row(400, (None, None, None), (398, 398, 450))
 

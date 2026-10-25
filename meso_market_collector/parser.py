@@ -55,7 +55,12 @@ _MAX_TIER_DEVIATION = 0.10
 
 def find_implausible_prices(row: dict[str, int | None]) -> list[str]:
     """Columns whose value is almost certainly an OCR misread, e.g. 427 read as 42."""
-    present = {column: value for column, value in row.items() if isinstance(value, int)}
+    # An average of 0 is the game saying it has none, not a misread.
+    present = {
+        column: value
+        for column, value in row.items()
+        if isinstance(value, int) and not (column == "average" and value == 0)
+    }
     if not present:
         return []
     # A dropped or extra digit puts a price under half or over double the row's median.

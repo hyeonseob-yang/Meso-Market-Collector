@@ -5,7 +5,7 @@ import sys
 import requests
 
 from .config import get_record_price_secret, get_tracker_api_url
-from .storage import AVERAGE_SHOWED_0, PRICE_FIELDS, utc_timestamp
+from .storage import PRICE_FIELDS, utc_timestamp
 
 RECORD_PRICE_SECRET_HEADER = "x-record-price-secret"
 
@@ -24,14 +24,8 @@ _PLACEHOLDER_IDS = {"none", "null", "nan", "undefined"}
 
 
 def build_price_payload(row: dict) -> dict:
-    """Raises if the time or any price is missing, rather than send a made-up value.
-
-    The exception is an average the game showed as 0, which is sent as null.
-    """
-    required = ["datetime", *PRICE_FIELDS]
-    if AVERAGE_SHOWED_0 in (row.get("notes") or ""):
-        required.remove("average")
-    missing = [field for field in required if row.get(field) is None]
+    """Raises if the time or any price is missing, rather than send a made-up value."""
+    missing = [field for field in ["datetime", *PRICE_FIELDS] if row.get(field) is None]
     if missing:
         message = (
             "Refusing to post price row to Tracker - missing/unreadable "
@@ -43,7 +37,7 @@ def build_price_payload(row: dict) -> dict:
 
     price = {"datetime": utc_timestamp(row["datetime"]), "notes": row.get("notes") or ""}
     for field in PRICE_FIELDS:
-        price[field] = None if row.get(field) is None else int(row[field])
+        price[field] = int(row[field])
     return {"query": RECORD_PRICE_MUTATION, "variables": {"price": price}}
 
 
