@@ -189,8 +189,8 @@ leave Notes blank.
 A price that doesn't fit the rest of its row (e.g. 427 read as 42) is still
 recorded, with `Possible OCR misread: …` in `notes`.
 
-An `average` of 0 means the game showed no average, so leave it out when
-averaging or charting. A price OCR can't read is left blank in the CSV, and
+An `average` of 0, noted as `Average showed 0`, means the game showed no
+average, so leave it out when averaging or charting. A price OCR can't read is left blank in the CSV, and
 that row isn't sent to Tracker.
 
 ## Troubleshooting

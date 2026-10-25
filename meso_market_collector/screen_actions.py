@@ -283,6 +283,8 @@ class ScreenActions:
         # A suspect price is flagged, not blanked: a blank would block the post.
         suspect = find_implausible_prices(self._readings)
         notes = self.notes
+        if self._readings.get("average") == 0:
+            notes = "; ".join(filter(None, [notes, "Average showed 0"]))
         if suspect:
             misread = "Possible OCR misread: " + ", ".join(f"{c}={self._readings[c]}" for c in suspect)
             print(f"WARNING: {misread} - doesn't fit the rest of the row; noted on the row", flush=True)

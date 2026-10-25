@@ -607,13 +607,15 @@ def test_save_price_row_leaves_notes_blank_for_a_plausible_row(saved_rows):
     assert [_without_time(row) for row in saved_rows] == [{**_readings(buy_100m=427), "notes": ""}]
 
 
-def test_save_price_row_keeps_an_average_of_0_without_calling_it_a_misread(saved_rows):
-    actions = screen_actions.ScreenActions()
+def test_save_price_row_notes_an_average_of_0_without_calling_it_a_misread(saved_rows):
+    actions = screen_actions.ScreenActions(notes="manual")
     actions._readings = {**_readings(buy_100m=427), "average": 0}
 
     actions.save_price_row()
 
-    assert [_without_time(row) for row in saved_rows] == [{**_readings(buy_100m=427), "average": 0, "notes": ""}]
+    assert [_without_time(row) for row in saved_rows] == [
+        {**_readings(buy_100m=427), "average": 0, "notes": "manual; Average showed 0"}
+    ]
 
 
 def test_save_price_row_keeps_an_unreadable_average_blank_without_a_note(saved_rows):
