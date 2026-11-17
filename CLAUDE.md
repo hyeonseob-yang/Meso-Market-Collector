@@ -50,6 +50,13 @@ and check the end of `data/session.log` and the new files in
 `data/snapshots/`. Scheduled collection runs on a separate machine, so a run
 on a development machine is a manual test.
 
+## Editing files
+
+Change code, tests, config and docs in this repo only with the Edit tool
+(Write for a new file), so every change is a reviewable diff. Never edit them
+with shell commands, `sed`, heredocs or scripts. Data files in `data/` are the
+exception: ask before converting one with a script.
+
 ## Code style
 
 Inside a longer function, separate its distinct steps (e.g. validate, then
