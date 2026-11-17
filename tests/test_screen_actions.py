@@ -736,5 +736,6 @@ def test_is_not_updating_once_the_patch_folder_goes_quiet(monkeypatch, tmp_path)
     finished = tmp_path / "_Canvas_027.wz.diff"
     finished.write_bytes(b"x")
     os.utime(finished, (0, 0))
+    os.utime(tmp_path, (0, 0))
 
     assert not screen_actions.ScreenActions().is_updating()

@@ -263,8 +263,22 @@ def test_files_changed_within_ignores_writes_older_than_the_window(tmp_path):
     finished = tmp_path / "_Canvas_027.wz.diff"
     finished.write_bytes(b"x")
     os.utime(finished, (1000, 1000))
+    os.utime(tmp_path, (1000, 1000))
 
     assert not files_changed_within(tmp_path, seconds=120, now=1121)
+
+
+def test_files_changed_within_spots_a_file_deleted_from_a_subfolder(tmp_path):
+    # The launcher deletes temporary patch files as it applies them, leaving no
+    # recent file behind - only the folder's own time records the change.
+    subfolder = tmp_path / "10100"
+    subfolder.mkdir()
+    applied = subfolder / "622b.download"
+    applied.write_bytes(b"x")
+    applied.unlink()
+    os.utime(tmp_path, (1000, 1000))
+
+    assert files_changed_within(tmp_path, seconds=120)
 
 
 def test_files_changed_within_is_false_for_a_missing_folder(tmp_path):

@@ -102,4 +102,6 @@ def files_changed_within(directory: Path, seconds: float, now: float | None = No
     if not directory.exists():
         return False
     cutoff = (time.time() if now is None else now) - seconds
-    return any(path.stat().st_mtime >= cutoff for path in directory.rglob("*") if path.is_file())
+    # Folders count too: a file being created or deleted changes its folder's
+    # time, while writing into an existing file only changes the file's.
+    return any(path.stat().st_mtime >= cutoff for path in [directory, *directory.rglob("*")])
