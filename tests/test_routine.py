@@ -32,8 +32,7 @@ def test_real_routine_cleans_up_then_focuses_game_before_any_screen_check():
         "MesoMarketCollector_KillMapleStory",
         "MesoMarketCollector_KillNexonLauncher",
     ]
-    after_launch = [s for s in steps[launch + 1 :] if s.template != "launcher_update_button.png"]
-    assert after_launch[0] == Step(action="focus_window", window_title="MapleStory")
+    assert steps[launch + 1] == Step(action="focus_window", window_title="MapleStory")
     screen_checks = {"wait_for_image", "wait_for_stable_image", "click_image", "click_until_image", "record_prices"}
     assert not screen_checks & set(actions[: launch + 1])
 
@@ -384,11 +383,3 @@ def test_real_routine_leaves_the_launcher_open_after_a_failure_while_updating():
     closing = {s.task_name: s.skip_if_updating for s in _real_steps() if s.action == "run_task" and s.always}
 
     assert closing == {"MesoMarketCollector_KillMapleStory": False, "MesoMarketCollector_KillNexonLauncher": True}
-
-
-def test_real_routine_clicks_the_launchers_update_button_right_after_launch():
-    steps = _real_steps()
-    launch = [s.action for s in steps].index("launch")
-
-    assert steps[launch + 1].action == "click_image_if_present"
-    assert steps[launch + 1].template == "launcher_update_button.png"
