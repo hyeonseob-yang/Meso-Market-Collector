@@ -10,6 +10,7 @@ Used by `config/routine.json`:
 
 | Filename | What to crop | Used to |
 |---|---|---|
+| `launcher_update_button.png` | The Nexon launcher's "UPDATE" button on the MapleStory page | Click it when a game update is waiting (the launch link doesn't start updates) |
 | `login_button.png` | The in-game "Log In" button, in its enabled state | Detect the login screen has loaded, then click it |
 | `quick_move_button.png` | The Quick Move button | Detect you're in the game world, then click it |
 | `meso_market_icon.png` | The Meso Market entry in the Quick Move menu | Click it |
