@@ -1,4 +1,5 @@
 import csv
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from meso_market_collector.storage import (
     PRICE_ROW_FIELDNAMES,
     append_price_row,
     clear_old_snapshots,
+    files_changed_within,
     load_unposted_rows,
     save_snapshot,
     save_unposted_rows,
@@ -246,3 +248,24 @@ def test_saving_no_unposted_rows_removes_the_file(tmp_path):
     save_unposted_rows([], path=path)
 
     assert not path.exists()
+
+
+def test_files_changed_within_spots_a_recent_write_in_a_subfolder(tmp_path):
+    (tmp_path / "10100" / "62").mkdir(parents=True)
+    partial = tmp_path / "10100" / "62" / "622b.download"
+    partial.write_bytes(b"x")
+    os.utime(partial, (1000, 1000))
+
+    assert files_changed_within(tmp_path, seconds=120, now=1050)
+
+
+def test_files_changed_within_ignores_writes_older_than_the_window(tmp_path):
+    finished = tmp_path / "_Canvas_027.wz.diff"
+    finished.write_bytes(b"x")
+    os.utime(finished, (1000, 1000))
+
+    assert not files_changed_within(tmp_path, seconds=120, now=1121)
+
+
+def test_files_changed_within_is_false_for_a_missing_folder(tmp_path):
+    assert not files_changed_within(tmp_path / "patchdata", seconds=120)

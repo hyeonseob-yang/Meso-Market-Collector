@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -143,3 +144,15 @@ def test_get_record_price_secret_treats_empty_value_as_unconfigured(clean_env, m
     monkeypatch.setenv("MESO_TRACKER_RECORD_PRICE_SECRET", "")
 
     assert config.get_record_price_secret() is None
+
+
+def test_get_patch_dir_defaults_to_the_standard_nexon_install(monkeypatch):
+    monkeypatch.delenv("MESO_PATCH_DIR", raising=False)
+
+    assert config.get_patch_dir() == Path(r"C:\Nexon\Library\maplestory\patchdata")
+
+
+def test_get_patch_dir_reads_the_environment(monkeypatch, tmp_path):
+    monkeypatch.setenv("MESO_PATCH_DIR", str(tmp_path))
+
+    assert config.get_patch_dir() == tmp_path

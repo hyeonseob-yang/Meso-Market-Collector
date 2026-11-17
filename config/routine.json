@@ -1,9 +1,11 @@
 [
+  {"action": "stop_if_updating"},
   {"action": "record_leftovers", "processes": ["MapleStory.exe", "nexon_client.exe"]},
   {"action": "run_task", "task_name": "MesoMarketCollector_KillMapleStory"},
   {"action": "run_task", "task_name": "MesoMarketCollector_KillNexonLauncher"},
   {"action": "wait_for_process_exit", "processes": ["MapleStory.exe", "nexon_client.exe", "nexon_runtime.exe"]},
   {"action": "launch"},
+  {"action": "click_image_if_present", "template": "launcher_update_button.png", "confidence": 0.95, "seconds": 20},
   {"action": "focus_window", "window_title": "MapleStory"},
   {"action": "wait_for_image", "template": "login_button.png", "confidence": 0.986},
   {"action": "wait", "seconds": 25},
@@ -21,5 +23,5 @@
   {"action": "post_price_row"},
   {"action": "clear_old_snapshots", "max_age_days": 7, "failure_max_age_days": 90, "always": true},
   {"action": "run_task", "task_name": "MesoMarketCollector_KillMapleStory", "always": true},
-  {"action": "run_task", "task_name": "MesoMarketCollector_KillNexonLauncher", "always": true}
+  {"action": "run_task", "task_name": "MesoMarketCollector_KillNexonLauncher", "always": true, "skip_if_updating": true}
 ]

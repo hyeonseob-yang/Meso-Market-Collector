@@ -22,6 +22,7 @@ class Step:
     retry_seconds: float | None = None
     seconds: float | None = None
     always: bool = False
+    skip_if_updating: bool = False
 
 
 def load_steps(path: Path) -> list[Step]:
@@ -35,6 +36,16 @@ def run_routine(steps: list[Step], task_name: str, actions) -> None:
     failure = None
     for step in steps:
         if failure and not step.always:
+            continue
+        if step.action == "stop_if_updating":
+            # Ends the run outright, `always` steps included: they would close the
+            # launcher and throw its unfinished download away.
+            if actions.is_updating():
+                print("The launcher is updating the game - skipping this run", flush=True)
+                return
+            continue
+        if step.skip_if_updating and actions.is_updating():
+            print(f"Leaving {step.task_name or step.action} alone while the launcher updates the game", flush=True)
             continue
         try:
             _run_step(step, task_name, actions)

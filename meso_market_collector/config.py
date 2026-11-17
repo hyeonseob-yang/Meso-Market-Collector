@@ -37,6 +37,14 @@ def get_record_price_secret() -> str | None:
     return os.environ.get("MESO_TRACKER_RECORD_PRICE_SECRET") or None
 
 
+DEFAULT_PATCH_DIR = Path(r"C:\Nexon\Library\maplestory\patchdata")
+
+
+def get_patch_dir() -> Path:
+    """Where the Nexon launcher downloads a game update; set MESO_PATCH_DIR if the game is installed elsewhere."""
+    return Path(os.environ.get("MESO_PATCH_DIR") or DEFAULT_PATCH_DIR)
+
+
 @dataclass(frozen=True)
 class Region:
     name: str

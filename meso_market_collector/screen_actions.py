@@ -12,12 +12,13 @@ from pathlib import Path
 from .api_client import TrackerUnavailable
 from .api_client import post_price_row as post_price_row_api
 from .capture import capture_region
-from .config import get_template_path, load_regions
+from .config import get_patch_dir, get_template_path, load_regions
 from .parser import find_implausible_prices, parse_price
 from .storage import (
     FAILURE_SNAPSHOT_PREFIX,
     append_price_row,
     clear_old_snapshots,
+    files_changed_within,
     load_unposted_rows,
     save_snapshot,
     save_unposted_rows,
@@ -32,6 +33,10 @@ except Exception as exc:  # pragma: no cover - environment dependent
         "has GUI/screen access (e.g. the machine actually running the "
         "game), not a headless shell."
     ) from exc
+
+
+# How recently a patch file must have changed for an update to count as in progress.
+UPDATE_ACTIVITY_SECONDS = 120
 
 
 class ScreenActions:
@@ -84,6 +89,11 @@ class ScreenActions:
             return
         running = [p for p in processes if self._is_running(p)]
         raise TimeoutError(f"Timed out waiting for {running} to exit")
+
+    def is_updating(self) -> bool:
+        # The launcher writes patch files continuously while it downloads an update;
+        # closing it then throws the unfinished download away.
+        return files_changed_within(get_patch_dir(), UPDATE_ACTIVITY_SECONDS)
 
     def record_leftovers(self, processes: list[str]) -> None:
         running = [p for p in processes if self._is_running(p)]

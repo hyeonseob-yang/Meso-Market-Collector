@@ -3,6 +3,7 @@
 import csv
 import json
 import re
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -95,3 +96,10 @@ def clear_old_snapshots(
             path.unlink()
             deleted.append(path)
     return deleted
+
+
+def files_changed_within(directory: Path, seconds: float, now: float | None = None) -> bool:
+    if not directory.exists():
+        return False
+    cutoff = (time.time() if now is None else now) - seconds
+    return any(path.stat().st_mtime >= cutoff for path in directory.rglob("*") if path.is_file())

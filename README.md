@@ -107,6 +107,11 @@ MESO_TRACKER_RECORD_PRICE_SECRET=your-secret-here
 
 The address is Tracker's `backend_url` Terraform output.
 
+If MapleStory isn't installed in `C:\Nexon\Library\maplestory`, also add
+`MESO_PATCH_DIR=<install folder>\patchdata`. A run checks that folder to tell
+whether the launcher is mid-update; while it is, the run skips itself rather
+than close the launcher and lose the download.
+
 ### 4. Hourly schedule (optional)
 
 From an **Administrator** PowerShell:

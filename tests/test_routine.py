@@ -32,7 +32,8 @@ def test_real_routine_cleans_up_then_focuses_game_before_any_screen_check():
         "MesoMarketCollector_KillMapleStory",
         "MesoMarketCollector_KillNexonLauncher",
     ]
-    assert steps[launch + 1] == Step(action="focus_window", window_title="MapleStory")
+    after_launch = [s for s in steps[launch + 1 :] if s.template != "launcher_update_button.png"]
+    assert after_launch[0] == Step(action="focus_window", window_title="MapleStory")
     screen_checks = {"wait_for_image", "wait_for_stable_image", "click_image", "click_until_image", "record_prices"}
     assert not screen_checks & set(actions[: launch + 1])
 
@@ -321,10 +322,73 @@ def test_real_routine_keeps_failure_screenshots_longer_than_ordinary_snapshots()
 def test_real_routine_records_leftovers_before_closing_anything():
     steps = _real_steps()
 
-    assert steps[0] == Step(action="record_leftovers", processes=["MapleStory.exe", "nexon_client.exe"])
+    assert steps[1] == Step(action="record_leftovers", processes=["MapleStory.exe", "nexon_client.exe"])
 
 
 def test_real_routine_records_every_price_field_once():
     recorded = [field for s in _real_steps() if s.action == "record_prices" for field in s.regions.values()]
 
     assert sorted(recorded) == sorted(PRICE_FIELDS)
+
+
+def test_stop_if_updating_ends_the_run_without_closing_anything(actions):
+    actions.is_updating.return_value = True
+    steps = [
+        Step(action="stop_if_updating"),
+        Step(action="launch"),
+        Step(action="run_task", task_name="KillLauncher", always=True),
+    ]
+
+    run_routine(steps, task_name="Launch", actions=actions)
+
+    assert actions.mock_calls == [call.is_updating()]
+
+
+def test_stop_if_updating_lets_the_run_go_ahead_when_nothing_is_updating(actions):
+    actions.is_updating.return_value = False
+
+    run_routine([Step(action="stop_if_updating"), Step(action="launch")], task_name="Launch", actions=actions)
+
+    assert actions.mock_calls == [call.is_updating(), call.run_task("Launch")]
+
+
+def test_a_skip_if_updating_cleanup_step_leaves_an_update_running_after_a_failure(actions):
+    actions.focus_window.side_effect = TimeoutError("no game window")
+    actions.is_updating.return_value = True
+    steps = [
+        Step(action="focus_window", window_title="MapleStory"),
+        Step(action="run_task", task_name="KillGame", always=True),
+        Step(action="run_task", task_name="KillLauncher", always=True, skip_if_updating=True),
+    ]
+
+    with pytest.raises(TimeoutError):
+        run_routine(steps, task_name="x", actions=actions)
+
+    assert actions.run_task.mock_calls == [call("KillGame")]
+
+
+def test_a_skip_if_updating_step_runs_when_nothing_is_updating(actions):
+    actions.is_updating.return_value = False
+    steps = [Step(action="run_task", task_name="KillLauncher", always=True, skip_if_updating=True)]
+
+    run_routine(steps, task_name="x", actions=actions)
+
+    actions.run_task.assert_called_once_with("KillLauncher")
+
+
+def test_real_routine_checks_for_an_update_before_closing_anything():
+    assert _real_steps()[0] == Step(action="stop_if_updating")
+
+
+def test_real_routine_leaves_the_launcher_open_after_a_failure_while_updating():
+    closing = {s.task_name: s.skip_if_updating for s in _real_steps() if s.action == "run_task" and s.always}
+
+    assert closing == {"MesoMarketCollector_KillMapleStory": False, "MesoMarketCollector_KillNexonLauncher": True}
+
+
+def test_real_routine_clicks_the_launchers_update_button_right_after_launch():
+    steps = _real_steps()
+    launch = [s.action for s in steps].index("launch")
+
+    assert steps[launch + 1].action == "click_image_if_present"
+    assert steps[launch + 1].template == "launcher_update_button.png"

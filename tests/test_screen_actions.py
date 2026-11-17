@@ -1,4 +1,5 @@
 """ScreenActions with pyautogui, pygetwindow and time faked."""
+import os
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, call, create_autospec
@@ -721,3 +722,19 @@ def test_wait_pauses_for_the_given_seconds(clock):
     screen_actions.ScreenActions().wait(25)
 
     assert clock.now == 25
+
+
+def test_is_updating_while_the_launcher_is_writing_patch_files(monkeypatch, tmp_path):
+    monkeypatch.setattr(screen_actions, "get_patch_dir", lambda: tmp_path)
+    (tmp_path / "622b.download").write_bytes(b"x")
+
+    assert screen_actions.ScreenActions().is_updating()
+
+
+def test_is_not_updating_once_the_patch_folder_goes_quiet(monkeypatch, tmp_path):
+    monkeypatch.setattr(screen_actions, "get_patch_dir", lambda: tmp_path)
+    finished = tmp_path / "_Canvas_027.wz.diff"
+    finished.write_bytes(b"x")
+    os.utime(finished, (0, 0))
+
+    assert not screen_actions.ScreenActions().is_updating()
