@@ -726,7 +726,8 @@ def test_wait_pauses_for_the_given_seconds(clock):
 
 def test_is_updating_while_the_launcher_is_writing_patch_files(monkeypatch, tmp_path):
     monkeypatch.setattr(screen_actions, "get_patch_dir", lambda: tmp_path)
-    (tmp_path / "622b.download").write_bytes(b"x")
+    (tmp_path / "10100").mkdir()
+    (tmp_path / "10100" / "622b.download").write_bytes(b"x")
 
     assert screen_actions.ScreenActions().is_updating()
 

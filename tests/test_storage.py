@@ -268,6 +268,18 @@ def test_files_changed_within_ignores_writes_older_than_the_window(tmp_path):
     assert not files_changed_within(tmp_path, seconds=120, now=1121)
 
 
+def test_files_changed_within_ignores_files_directly_in_the_folder(tmp_path):
+    # An open launcher periodically rewrites its manifest in patchdata's top
+    # level; an actual update writes into the game's subfolder.
+    (tmp_path / "10100").mkdir()
+    for manifest in ("10100.manifest.hash", "9e9b9b8d9684be5ca93750f7a3fc2a4c9c04ddaf"):
+        (tmp_path / manifest).write_bytes(b"x")
+    os.utime(tmp_path / "10100", (1000, 1000))
+    os.utime(tmp_path, (1000, 1000))
+
+    assert not files_changed_within(tmp_path, seconds=120)
+
+
 def test_files_changed_within_spots_a_file_deleted_from_a_subfolder(tmp_path):
     # The launcher deletes temporary patch files as it applies them, leaving no
     # recent file behind - only the folder's own time records the change.
