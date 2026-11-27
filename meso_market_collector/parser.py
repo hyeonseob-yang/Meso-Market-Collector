@@ -52,6 +52,10 @@ _SELL_TIERS = ("sell100M", "sell1B", "sell10B")
 # Compared within a side only: Buy and Sell can genuinely differ by 16%.
 _MAX_TIER_DEVIATION = 0.10
 
+# The average has come at most ~2% outside the buy and sell prices; a misread
+# middle digit (406 read as 466) puts it 10% or more outside.
+_MAX_AVERAGE_OUTSIDE = 0.05
+
 
 def find_implausible_prices(row: dict[str, int | None]) -> list[str]:
     """Columns whose value is almost certainly an OCR misread, e.g. 427 read as 42."""
@@ -80,6 +84,13 @@ def find_implausible_prices(row: dict[str, int | None]) -> list[str]:
             for column, value in tiers.items()
             if abs(value - side_median) > side_median * _MAX_TIER_DEVIATION
         ]
+
+    prices = [present[column] for column in (*_BUY_TIERS, *_SELL_TIERS) if column in present and column not in misread]
+    average = present.get("average")
+    if prices and average is not None and "average" not in misread:
+        low, high = min(prices) * (1 - _MAX_AVERAGE_OUTSIDE), max(prices) * (1 + _MAX_AVERAGE_OUTSIDE)
+        if not low <= average <= high:
+            misread.append("average")
     return misread
 
 

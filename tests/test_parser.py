@@ -29,6 +29,7 @@ def _row(average, buy, sell):
         _row(424, (425, 425, 430), (423, 423, 423)),
         _row(427, (430, 430, 430), (428, 422, 422)),
         _row(488, (480, 480, 480), (413, 413, 413)),  # 16% buy/sell gap
+        _row(408, (417, 417, 417), (416, 416, 416)),  # average 8 under every price, the furthest seen
     ],
 )
 def test_find_implausible_prices_accepts_real_rows(row):
@@ -61,6 +62,26 @@ def test_find_implausible_prices_catches_misread_average():
     row = _row(41, (420, 420, 420), (417, 417, 417))
 
     assert find_implausible_prices(row) == ["average"]
+
+
+def test_find_implausible_prices_catches_an_average_above_every_buy_and_sell_price():
+    # Tracker id 1003: the average showed 406, OCR read the 0 as a 6.
+    row = _row(466, (410, 420, 420), (392, 392, 390))
+
+    assert find_implausible_prices(row) == ["average"]
+
+
+def test_find_implausible_prices_catches_an_average_below_every_buy_and_sell_price():
+    row = _row(346, (410, 420, 420), (392, 392, 390))
+
+    assert find_implausible_prices(row) == ["average"]
+
+
+def test_find_implausible_prices_judges_the_average_only_against_prices_that_look_right():
+    # The misread 42 mustn't stretch the range enough to let a bad average through.
+    row = _row(466, (42, 420, 420), (392, 392, 390))
+
+    assert sorted(find_implausible_prices(row)) == ["average", "buy100M"]
 
 
 def test_find_implausible_prices_ignores_missing_values():
