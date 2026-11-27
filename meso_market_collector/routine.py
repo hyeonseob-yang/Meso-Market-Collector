@@ -31,9 +31,14 @@ def load_steps(path: Path) -> list[Step]:
     return [Step(**entry) for entry in raw]
 
 
-def run_routine(steps: list[Step], task_name: str, actions) -> None:
-    """After a step fails, only `always` steps (e.g. closing the game) still run; then the failure is raised."""
+def run_routine(steps: list[Step], task_name: str, actions, retry_disconnect: bool = True) -> None:
+    """After a step fails, only `always` steps (e.g. closing the game) still run; then the failure is raised.
+
+    A failure caused by the game dropping its connection to Nexon's login
+    server is retried once from the start: the drops are brief and passing.
+    """
     failure = None
+    disconnected = False
     for step in steps:
         if failure and not step.always:
             continue
@@ -53,12 +58,26 @@ def run_routine(steps: list[Step], task_name: str, actions) -> None:
             if failure is None:
                 failure = exc
                 _record_failure(step, actions)
+                disconnected = _is_disconnected(actions)
             else:
                 # The first failure is the one worth raising; this one is only reported.
                 print(f"WARNING: {step.action} also failed during cleanup: {exc!r}", flush=True)
 
+    if failure and disconnected and retry_disconnect:
+        print("Disconnected from the login server - running the routine once more", flush=True)
+        run_routine(steps, task_name, actions, retry_disconnect=False)
+        return
     if failure:
         raise failure
+
+
+def _is_disconnected(actions) -> bool:
+    # Checked before the `always` steps close the game and its box with it.
+    try:
+        return actions.is_disconnected()
+    except Exception as exc:
+        print(f"WARNING: couldn't check for a login server disconnect: {exc!r}", flush=True)
+        return False
 
 
 def _record_failure(step: Step, actions) -> None:

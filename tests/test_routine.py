@@ -15,7 +15,9 @@ def actions():
         from meso_market_collector.screen_actions import ScreenActions
     except RuntimeError:  # pyautogui can't import without a display
         pytest.skip("screen_actions needs a display to import")
-    return create_autospec(ScreenActions, instance=True)
+    mock = create_autospec(ScreenActions, instance=True)
+    mock.is_disconnected.return_value = False
+    return mock
 
 
 def _real_steps():
@@ -249,6 +251,7 @@ def test_a_failed_step_skips_the_rest_but_still_runs_always_steps(actions):
     assert actions.mock_calls == [
         call.click_image("a.png", None),
         call.record_failure("click_image_a"),
+        call.is_disconnected(),
         call.run_task("Kill"),
     ]
 
@@ -295,6 +298,61 @@ def test_a_failing_always_step_does_not_stop_the_others_or_hide_the_first_error(
 
     assert actions.run_task.mock_calls == [call("KillGame"), call("KillLauncher")]
     actions.record_failure.assert_called_once_with("click_image_a")
+
+
+DISCONNECT_STEPS = [
+    Step(action="click_image", template="a.png"),
+    Step(action="save_price_row"),
+    Step(action="run_task", task_name="Kill", always=True),
+]
+
+
+def test_a_run_cut_off_by_a_login_server_disconnect_is_run_again_once(actions):
+    actions.click_image.side_effect = [TimeoutError("button never appeared"), None]
+    actions.is_disconnected.return_value = True
+
+    run_routine(DISCONNECT_STEPS, task_name="x", actions=actions)
+
+    assert actions.mock_calls == [
+        call.click_image("a.png", None),
+        call.record_failure("click_image_a"),
+        call.is_disconnected(),
+        call.run_task("Kill"),
+        call.click_image("a.png", None),
+        call.save_price_row(),
+        call.run_task("Kill"),
+    ]
+
+
+def test_a_second_disconnect_ends_the_run(actions):
+    actions.click_image.side_effect = TimeoutError("button never appeared")
+    actions.is_disconnected.return_value = True
+
+    with pytest.raises(TimeoutError, match="button never appeared"):
+        run_routine(DISCONNECT_STEPS, task_name="x", actions=actions)
+
+    assert actions.click_image.call_count == 2
+    assert actions.run_task.call_count == 2
+
+
+def test_a_failure_without_a_disconnect_is_not_retried(actions):
+    actions.click_image.side_effect = TimeoutError("button never appeared")
+
+    with pytest.raises(TimeoutError):
+        run_routine(DISCONNECT_STEPS, task_name="x", actions=actions)
+
+    actions.click_image.assert_called_once()
+
+
+def test_a_failed_disconnect_check_does_not_hide_the_failure_or_skip_cleanup(actions):
+    actions.click_image.side_effect = TimeoutError("button never appeared")
+    actions.is_disconnected.side_effect = OSError("screen grab failed")
+
+    with pytest.raises(TimeoutError, match="button never appeared"):
+        run_routine(DISCONNECT_STEPS, task_name="x", actions=actions)
+
+    actions.run_task.assert_called_once_with("Kill")
+    actions.click_image.assert_called_once()
 
 
 def test_real_routine_closes_the_game_and_launcher_even_after_a_failure():

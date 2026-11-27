@@ -394,6 +394,16 @@ def test_click_image_if_present_carries_on_when_template_never_shows(monkeypatch
     assert clock.now >= 10  # gave it the full time before moving on
 
 
+@pytest.mark.parametrize("found, expected", [("box", True), (None, False)])
+def test_is_disconnected_when_the_login_server_box_shows(monkeypatch, template_dirs, found, expected):
+    shared, _ = template_dirs
+    fake = FakePyautogui(found=found)
+    monkeypatch.setattr(screen_actions, "pyautogui", fake)
+
+    assert screen_actions.ScreenActions().is_disconnected() is expected
+    assert fake.located == [str(shared / "disconnected_dialog.png")]
+
+
 def _scripted(monkeypatch, found, **settings):
     """ScreenActions whose _locate returns found(template) at each poll, and whose clicks are only recorded."""
     actions = screen_actions.ScreenActions(poll_interval=0.5, **settings)

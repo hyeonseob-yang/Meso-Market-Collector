@@ -95,6 +95,10 @@ class ScreenActions:
         # closing it then throws the unfinished download away.
         return files_changed_within(get_patch_dir(), UPDATE_ACTIVITY_SECONDS)
 
+    def is_disconnected(self) -> bool:
+        """Whether the game's "disconnected from the login server" box is on screen."""
+        return self._locate("disconnected_dialog.png") is not None
+
     def record_leftovers(self, processes: list[str]) -> None:
         running = [p for p in processes if self._is_running(p)]
         if not running:

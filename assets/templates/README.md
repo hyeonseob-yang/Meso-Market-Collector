@@ -18,6 +18,12 @@ Used by `config/routine.json`:
 | `buy_mesos_tab.png` | The Buy Mesos tab (inactive state) | Click it |
 | `buy_mesos_active.png` | Same idea as `sell_mesos_active.png`, for the Buy Mesos tab | Confirm the Buy tab is showing before recording |
 
+Used by `ScreenActions` itself:
+
+| Filename | What to crop | Used to |
+|---|---|---|
+| `disconnected_dialog.png` | The text of the "You have been disconnected from the login server" box | After a failed step, tell whether a dropped connection caused it, so the run is retried once |
+
 To capture the two `_active` ones: navigate there manually once, take a
 screenshot, crop tightly around whatever visually distinguishes "this tab is
 the one currently selected" (e.g. a highlighted background, different text
