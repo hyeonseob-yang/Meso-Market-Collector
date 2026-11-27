@@ -84,6 +84,21 @@ def test_find_implausible_prices_judges_the_average_only_against_prices_that_loo
     assert sorted(find_implausible_prices(row)) == ["average", "buy100M"]
 
 
+@pytest.mark.parametrize(
+    "buy",
+    [
+        pytest.param((None, None, None), id="unreadable"),
+        pytest.param((48, 48, 48), id="all_misread"),
+    ],
+)
+def test_find_implausible_prices_leaves_the_average_unjudged_without_a_good_price_on_each_side(buy):
+    # The average sits between the sides, so the sell prices alone would put
+    # this correct 470 outside the range.
+    row = _row(470, buy, (413, 413, 413))
+
+    assert "average" not in find_implausible_prices(row)
+
+
 def test_find_implausible_prices_ignores_missing_values():
     row = _row(None, (None, 427, 427), (418, 418, None))
 

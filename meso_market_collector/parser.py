@@ -85,9 +85,12 @@ def find_implausible_prices(row: dict[str, int | None]) -> list[str]:
             if abs(value - side_median) > side_median * _MAX_TIER_DEVIATION
         ]
 
-    prices = [present[column] for column in (*_BUY_TIERS, *_SELL_TIERS) if column in present and column not in misread]
+    # The average sits between the sides, so it's only judged with a good
+    # price on each: one side alone can be 16% away from a correct average.
+    buy, sell = ([present[c] for c in side if c in present and c not in misread] for side in (_BUY_TIERS, _SELL_TIERS))
+    prices = buy + sell
     average = present.get("average")
-    if prices and average is not None and "average" not in misread:
+    if buy and sell and average is not None and "average" not in misread:
         low, high = min(prices) * (1 - _MAX_AVERAGE_OUTSIDE), max(prices) * (1 + _MAX_AVERAGE_OUTSIDE)
         if not low <= average <= high:
             misread.append("average")
