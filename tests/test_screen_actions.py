@@ -657,6 +657,69 @@ def test_save_price_row_keeps_the_runs_notes_alongside_a_misread_note(saved_rows
     assert [_without_time(row) for row in saved_rows] == [{**_readings(buy_100m=42), "notes": note}]
 
 
+@pytest.fixture
+def marked(monkeypatch):
+    """The crops save_price_row marks as suspect, one list per call."""
+    calls = []
+    monkeypatch.setattr(
+        screen_actions,
+        "mark_snapshots_suspect",
+        create_autospec(screen_actions.mark_snapshots_suspect, side_effect=lambda paths: calls.append(list(paths))),
+    )
+    return calls
+
+
+def _recorded(readings):
+    """ScreenActions holding `readings`, after recording two crops for the row."""
+    actions = screen_actions.ScreenActions()
+    actions.record_prices({"meso_1": "average", "meso_2": "sell100M"})
+    actions._readings = readings
+    return actions
+
+
+def test_save_price_row_keeps_the_crops_of_a_row_with_a_possible_misread(price_boxes, saved_rows, marked, tmp_path):
+    actions = _recorded(_readings(buy_100m=42))
+
+    actions.save_price_row()
+
+    assert marked == [[tmp_path / "average_411.png", tmp_path / "sell100M_unreadable.png"]]
+
+
+def test_save_price_row_leaves_the_crops_of_a_plausible_row_alone(price_boxes, saved_rows, marked):
+    actions = _recorded(_readings(buy_100m=427))
+
+    actions.save_price_row()
+
+    assert marked == []
+
+
+def test_save_price_row_only_marks_the_crops_of_its_own_row(price_boxes, saved_rows, marked, tmp_path):
+    actions = _recorded(_readings(buy_100m=427))
+    actions.save_price_row()
+    actions.record_prices({"meso_1": "average"})
+    actions._readings = _readings(buy_100m=42)
+
+    actions.save_price_row()
+
+    assert marked == [[tmp_path / "average_411.png"]]
+
+
+def test_save_price_row_still_saves_the_row_when_its_crops_cant_be_marked(
+    monkeypatch, price_boxes, saved_rows, capsys
+):
+    monkeypatch.setattr(
+        screen_actions,
+        "mark_snapshots_suspect",
+        create_autospec(screen_actions.mark_snapshots_suspect, side_effect=OSError("file in use")),
+    )
+    actions = _recorded(_readings(buy_100m=42))
+
+    actions.save_price_row()
+
+    assert len(saved_rows) == 1
+    assert "file in use" in capsys.readouterr().out
+
+
 def test_clear_old_snapshots_passes_the_failure_limit_through(monkeypatch):
     clear = create_autospec(screen_actions.clear_old_snapshots)
     monkeypatch.setattr(screen_actions, "clear_old_snapshots", clear)

@@ -16,6 +16,10 @@ _SNAPSHOT_TIMESTAMP_RE = re.compile(r"_(\d{8}T\d{12})\.png$")
 
 FAILURE_SNAPSHOT_PREFIX = "timeout_"
 
+# Crops from a row flagged as a possible misread. Kept as long as failure
+# screenshots: the crop is the only way to see what OCR got wrong.
+SUSPECT_SNAPSHOT_PREFIX = "suspect_"
+
 # Named as in Tracker's PriceInput, so a row is posted as-is.
 PRICE_FIELDS = ["average", "buy100M", "buy1B", "buy10B", "sell100M", "sell1B", "sell10B"]
 PRICE_ROW_FIELDNAMES = ["datetime", *PRICE_FIELDS, "notes"]
@@ -92,10 +96,15 @@ def clear_old_snapshots(
         if not match:
             continue
         taken_at = datetime.strptime(match.group(1), "%Y%m%dT%H%M%S%f").replace(tzinfo=timezone.utc)
-        if taken_at < (failure_cutoff if path.name.startswith(FAILURE_SNAPSHOT_PREFIX) else cutoff):
+        kept_longer = path.name.startswith((FAILURE_SNAPSHOT_PREFIX, SUSPECT_SNAPSHOT_PREFIX))
+        if taken_at < (failure_cutoff if kept_longer else cutoff):
             path.unlink()
             deleted.append(path)
     return deleted
+
+
+def mark_snapshots_suspect(paths: list[Path]) -> list[Path]:
+    return [path.rename(path.with_name(SUSPECT_SNAPSHOT_PREFIX + path.name)) for path in paths]
 
 
 def files_changed_within(directory: Path, seconds: float, now: float | None = None) -> bool:

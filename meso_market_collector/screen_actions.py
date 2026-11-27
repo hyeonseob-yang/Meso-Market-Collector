@@ -20,6 +20,7 @@ from .storage import (
     clear_old_snapshots,
     files_changed_within,
     load_unposted_rows,
+    mark_snapshots_suspect,
     save_snapshot,
     save_unposted_rows,
 )
@@ -58,6 +59,7 @@ class ScreenActions:
         self.hold_seconds = hold_seconds
         self.notes = notes  # e.g. "manual"
         self._readings: dict[str, int | None] = {}
+        self._crops: list[Path] = []
         self._last_saved_row: dict = {}
         self._focus_target = None  # set by focus_window
 
@@ -290,7 +292,7 @@ class ScreenActions:
             price = parse_price(image)
             # Saved every time, named with the OCR result: a misread digit
             # still parses, so the crop is the only way to check it.
-            save_snapshot(f"{label}_{price if price is not None else 'unreadable'}", image)
+            self._crops.append(save_snapshot(f"{label}_{price if price is not None else 'unreadable'}", image))
             self._readings[label] = price
 
     def save_price_row(self) -> None:
@@ -307,7 +309,14 @@ class ScreenActions:
         row = {"datetime": datetime.now(timezone.utc), **self._readings, "notes": notes}
         append_price_row(row)
         self._last_saved_row = row
+
+        if suspect:
+            try:
+                mark_snapshots_suspect(self._crops)
+            except OSError as exc:
+                print(f"WARNING: couldn't keep this row's crops for checking: {exc!r}", flush=True)
         self._readings = {}
+        self._crops = []
 
     def post_price_row(self) -> None:
         """Post this run's row, after first posting any queued rows from earlier runs that failed to post."""

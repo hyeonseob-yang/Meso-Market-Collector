@@ -12,6 +12,7 @@ from meso_market_collector.storage import (
     clear_old_snapshots,
     files_changed_within,
     load_unposted_rows,
+    mark_snapshots_suspect,
     save_snapshot,
     save_unposted_rows,
 )
@@ -204,6 +205,18 @@ def test_clear_old_snapshots_treats_failure_screenshots_like_any_other_without_a
     deleted = clear_old_snapshots(max_age_days=7, snapshot_dir=tmp_path, now=now)
 
     assert deleted == [month_old_failure]
+
+
+def test_mark_snapshots_suspect_renames_them_so_cleanup_keeps_them_to_the_failure_limit(tmp_path):
+    now = datetime(2026, 3, 1, tzinfo=timezone.utc)
+    crop = tmp_path / _snapshot_filename("average_466", datetime(2026, 2, 1, tzinfo=timezone.utc))
+    crop.write_bytes(b"fake png")
+
+    (marked,) = mark_snapshots_suspect([crop])
+
+    assert marked == tmp_path / f"suspect_{crop.name}"
+    assert marked.exists() and not crop.exists()
+    assert clear_old_snapshots(max_age_days=7, snapshot_dir=tmp_path, now=now, failure_max_age_days=90) == []
 
 
 def test_unposted_rows_round_trip_with_their_collection_time(tmp_path):

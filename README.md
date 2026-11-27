@@ -187,7 +187,8 @@ leave Notes blank.
   reading. Deleted after 7 days (`max_age_days` in `config/routine.json`).
   The full-screen `timeout_…png` screenshots saved when a run fails are
   kept for 90 days (`failure_max_age_days`), so a rare failure, such as on
-  a patch day, can still be examined later.
+  a patch day, can still be examined later. So are the price box images of
+  a row noted as a possible OCR misread, renamed `suspect_…png`.
 - **`data/session.log`** — the log of every run started through the
   session task.
 
